@@ -6,7 +6,6 @@
 <title>Checkout — Delight Domestics</title>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 
-<script src="products-data.js"></script>
 <style>
   :root {
     --bg:#f4f6fb; --bg-white:#ffffff; --action:#cc0000; --action-hover:#aa0000;
@@ -174,7 +173,7 @@
 </nav>
 
 <!-- STEPS BAR -->
-<div class="steps-bar" id="stepsBar">
+<div class="steps-bar" id="stepsBar" style="display:none">
   <div class="steps-inner">
     <div class="step active" id="step1">
       <div class="step-num">1</div>
@@ -201,8 +200,21 @@
   <a href="index.html" class="btn-back-home">Go Shopping</a>
 </div>
 
+<!-- ORDER / AUTH ERROR BANNER (always present so it can show at any step) -->
+<div id="orderErrorMsg" style="display:none;background:#fff0f0;border:1px solid #ffcccc;color:#cc0000;font-size:.82rem;font-weight:700;padding:12px 18px;border-radius:8px;max-width:600px;margin:16px auto 0;text-align:center;"></div>
+
+<!-- SIGN-IN REQUIRED GATE -->
+<div id="authGate" style="display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:80px 20px;max-width:420px;margin:0 auto;">
+  <div style="font-size:3rem;margin-bottom:14px;">🔒</div>
+  <h2 style="font-size:1.2rem;font-weight:900;color:var(--text-dark,#1a1a1a);margin-bottom:8px;">Sign in to place your order</h2>
+  <p style="font-size:.88rem;color:var(--text-muted,#888);margin-bottom:24px;line-height:1.5;">We use your Google account to securely save your order and let you track it later.</p>
+  <button onclick="loginWithGoogle()" style="background:#cc0000;color:white;border:none;padding:12px 26px;border-radius:8px;font-family:'Nunito',sans-serif;font-weight:800;font-size:.9rem;cursor:pointer;">
+    Sign in with Google
+  </button>
+</div>
+
 <!-- CHECKOUT FORM -->
-<div class="checkout-wrap" id="checkoutWrap">
+<div class="checkout-wrap" id="checkoutWrap" style="display:none">
 
   <!-- LEFT: FORM -->
   <div id="formCol">
@@ -359,6 +371,7 @@
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -370,6 +383,8 @@ const firebaseConfig = {
   appId: "1:173273036262:web:1483a4a86783cc82279227"
 };
 const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const provider = new GoogleAuthProvider();
 const db = getFirestore(app);
 window._db = db;
 window._collection = collection;
@@ -378,6 +393,52 @@ window._serverTimestamp = serverTimestamp;
 var cartItems = [];
 var selectedPayment = '';
 var orderData = null;
+window.currentUser = null;
+
+// The Firestore rule requires the order's `email` field to match the
+// signed-in user's auth email, so we lock the email input to that value.
+window.loginWithGoogle = async function() {
+  try {
+    await signInWithPopup(auth, provider);
+  } catch(e) {
+    console.error('Sign-in failed:', e);
+    showAuthNotice('Sign-in failed. Please try again.');
+  }
+};
+
+onAuthStateChanged(auth, function(user) {
+  window.currentUser = user;
+  var emailInput = document.getElementById('email');
+  if (user) {
+    hideAuthGate();
+    if (emailInput) {
+      emailInput.value = user.email || '';
+      emailInput.readOnly = true;
+    }
+  } else {
+    if (emailInput) emailInput.readOnly = false;
+    showAuthGate();
+  }
+});
+
+function showAuthGate() {
+  var gate = document.getElementById('authGate');
+  var wrap = document.getElementById('checkoutWrap');
+  var steps = document.getElementById('stepsBar');
+  if (gate) gate.style.display = 'flex';
+  if (wrap) wrap.style.display = 'none';
+  if (steps) steps.style.display = 'none';
+}
+function hideAuthGate() {
+  var gate = document.getElementById('authGate');
+  if (gate) gate.style.display = 'none';
+  window.init();
+}
+function showAuthNotice(msg) {
+  var el = document.getElementById('orderErrorMsg');
+  if (el) { el.textContent = msg; el.style.display = 'block'; }
+  else alert(msg);
+}
 
 function pNum(str){ return parseInt((str||'').replace(/[^0-9]/g,''))||0; }
 
@@ -412,6 +473,9 @@ window.init = function() {
     document.getElementById('stepsBar').style.display = 'none';
     return;
   }
+  document.getElementById('emptyCartWrap').style.display = 'none';
+  document.getElementById('checkoutWrap').style.display = '';
+  document.getElementById('stepsBar').style.display = '';
   renderSummary();
 }
 
@@ -500,18 +564,29 @@ window.validateForm = function() {
 
 window.placeOrder = async function() {
   if (!validateForm()) return;
+
+  if (!window.currentUser) {
+    showAuthNotice('Please sign in with Google before placing your order.');
+    showAuthGate();
+    return;
+  }
+
   var orderNum = getNextOrderNumber();
   orderData = {
     orderNum: orderNum,
     name: document.getElementById('fname').value,
     phone: document.getElementById('phone').value,
-    email: document.getElementById('email').value,
+    email: window.currentUser.email, // must match auth email per Firestore rules
     address: document.getElementById('address').value + ', ' + document.getElementById('city').value,
     payment: selectedPayment === 'cod' ? 'Cash on Delivery' : selectedPayment === 'jazz' ? 'JazzCash' : 'MCB Bank',
     items: cartItems.slice(),
     total: cartItems.reduce(function(s,x){ return s + pNum(x.price)*x.qty; }, 0),
     notes: document.getElementById('notes').value
   };
+
+  var placeBtn = document.getElementById('btnPlaceOrder');
+  if (placeBtn) placeBtn.disabled = true;
+
   try {
     await addDoc(collection(db, 'orders'), {
       orderNumber: orderData.orderNum,
@@ -526,8 +601,16 @@ window.placeOrder = async function() {
       status: 'pending',
       createdAt: serverTimestamp()
     });
-  } catch(e) { console.error('Firebase save error:', e); }
-  showSuccess();
+    showSuccess();
+  } catch(e) {
+    console.error('Firebase save error:', e);
+    var msg = (e && e.code === 'permission-denied')
+      ? 'We couldn\'t save your order — please make sure you\'re signed in and try again.'
+      : 'Something went wrong placing your order. Please try again or order via WhatsApp instead.';
+    showAuthNotice(msg);
+  } finally {
+    if (placeBtn) placeBtn.disabled = false;
+  }
 }
 
 window.placeOrderWhatsApp = function(){
@@ -576,7 +659,10 @@ window.confirmOnWhatsApp = function() {
   window.open('https://wa.me/923008076625?text='+encodeURIComponent(msg),'_blank');
 }
 
-window.init();
+// Note: window.init() is no longer called unconditionally here.
+// It now runs from hideAuthGate() once onAuthStateChanged confirms
+// the user is signed in, avoiding a flash of the checkout form
+// before we know whether they're authenticated.
 </script>
 </body>
 </html>
