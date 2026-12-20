@@ -175,6 +175,8 @@ async function loadUserOrders(userEmail) {
   }
 }
 
+function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
 function renderOrders(orders) {
   const listContainer = document.getElementById('ordersList');
   
@@ -182,29 +184,29 @@ function renderOrders(orders) {
     <div class="order-card">
       <div class="order-header">
         <div>
-          <div class="order-number">Order #${order.orderNumber}</div>
+          <div class="order-number">Order #${esc(order.orderNumber)}</div>
         </div>
-        <div class="order-status ${order.status === 'completed' ? 'completed' : ''}">
-          ${order.status || 'Pending'}
+        <div class="order-status ${order.status === 'delivered' ? 'completed' : ''}">
+          ${esc(order.status || 'Pending')}
         </div>
       </div>
       <div class="order-body">
         <div class="order-info">
           <div class="info-item">
             <div class="info-label">Customer Name</div>
-            <div class="info-value">${order.name || 'N/A'}</div>
+            <div class="info-value">${esc(order.name || 'N/A')}</div>
           </div>
           <div class="info-item">
             <div class="info-label">Phone</div>
-            <div class="info-value">${order.phone || 'N/A'}</div>
+            <div class="info-value">${esc(order.phone || 'N/A')}</div>
           </div>
           <div class="info-item">
             <div class="info-label">Address</div>
-            <div class="info-value">${order.address || 'N/A'}</div>
+            <div class="info-value">${esc(order.address || 'N/A')}</div>
           </div>
           <div class="info-item">
             <div class="info-label">Payment Method</div>
-            <div class="info-value">${order.payment || 'N/A'}</div>
+            <div class="info-value">${esc(order.payment || 'N/A')}</div>
           </div>
         </div>
         
@@ -212,8 +214,8 @@ function renderOrders(orders) {
           <div class="order-items-title">Items Ordered</div>
           ${order.items?.map(item => `
             <div class="item-row">
-              <div class="item-row-name">${item.name} × ${item.qty}</div>
-              <div class="item-row-price">${item.price}</div>
+              <div class="item-row-name">${esc(item.name)} × ${esc(item.qty)}</div>
+              <div class="item-row-price">${esc(item.price)}</div>
             </div>
           `).join('') || '<div class="item-row">No items</div>'}
           <div class="order-total">
