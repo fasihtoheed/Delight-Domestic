@@ -57,7 +57,11 @@
   .admin-topbar-sub{font-size:.78rem;color:var(--text-muted);font-weight:600;margin-top:2px;}
 
   /* STATS */
-  .stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:28px;}
+  .stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px;margin-bottom:28px;}
+  .orders-scroll{max-height:calc(100vh - 270px);overflow-y:auto;}
+  .rev-input{width:100%;padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-family:'Nunito',sans-serif;font-size:1rem;font-weight:800;margin:4px 0 8px;}
+  .set-input{width:100%;padding:11px 14px;border:1.5px solid var(--border);border-radius:8px;font-family:'Nunito',sans-serif;font-size:.9rem;font-weight:600;margin:6px 0 4px;}
+  .set-hint{font-size:.72rem;color:var(--text-muted);font-weight:600;margin-bottom:14px;}
   .stat-card{background:white;border:1.5px solid var(--border);border-radius:12px;padding:20px;border-top:3px solid var(--action);}
   .stat-icon{font-size:1.5rem;margin-bottom:10px;}
   .stat-value{font-size:1.6rem;font-weight:900;color:var(--text-dark);}
@@ -176,6 +180,12 @@
       <div class="sidebar-item" onclick="showSection('stock')">
         <span class="sidebar-item-icon">📋</span> Stock
       </div>
+      <div class="sidebar-item" onclick="showSection('reports')">
+        <span class="sidebar-item-icon">🧾</span> Daily Reports & Backup
+      </div>
+      <div class="sidebar-item" onclick="showSection('sitesettings')">
+        <span class="sidebar-item-icon">🎨</span> Site Banners
+      </div>
       <div class="sidebar-item" onclick="showSection('setup')">
         <span class="sidebar-item-icon">⚙️</span> Setup
       </div>
@@ -210,22 +220,28 @@
         <div class="stat-card">
           <div class="stat-icon">📦</div>
           <div class="stat-value" id="statOrders">0</div>
-          <div class="stat-label">Total Orders</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-icon">💰</div>
-          <div class="stat-value" id="statRevenue">Rs. 0</div>
-          <div class="stat-label">Total Revenue</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-icon">🛍️</div>
-          <div class="stat-value" id="statProducts">0</div>
-          <div class="stat-label">Total Products</div>
+          <div class="stat-label">Total Orders (all time)</div>
         </div>
         <div class="stat-card">
           <div class="stat-icon">📅</div>
           <div class="stat-value" id="statToday">0</div>
           <div class="stat-label">Orders Today</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon">🛒</div>
+          <div class="stat-value" id="statSalesToday">Rs. 0</div>
+          <div class="stat-label">Today's Sales (auto — resets every day)</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon">💰</div>
+          <div class="stat-label" style="margin-bottom:2px">Today's Revenue (you enter)</div>
+          <input class="rev-input" id="revInput" type="number" min="0" placeholder="Rs. received today">
+          <button class="btn-view-order" onclick="saveTodayRevenue()">Save today's revenue</button>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon">🛍️</div>
+          <div class="stat-value" id="statProducts">0</div>
+          <div class="stat-label">Total Products</div>
         </div>
       </div>
       <div class="section-title">Recent Orders</div>
@@ -241,10 +257,16 @@
         <input class="admin-search" type="text" placeholder="Search by order number, name or phone..." oninput="filterOrders(this.value)">
         <select class="admin-filter-select" onchange="filterOrdersByStatus(this.value)">
           <option value="all">All Orders</option>
+          <option value="verify">💳 Payment to verify (TID sent)</option>
+          <option value="unpaid">Awaiting payment</option>
           <option value="pending">Pending</option>
           <option value="confirmed">Confirmed</option>
+          <option value="shipped">Shipped</option>
+          <option value="delivered">Delivered</option>
+          <option value="cancelled">Cancelled</option>
         </select>
       </div>
+      <div id="ordersCount" style="font-size:.78rem;font-weight:700;color:var(--text-muted);margin:-6px 0 10px"></div>
       <div class="table-wrap">
         <div class="table-head">
           <div>Order #</div>
@@ -254,7 +276,45 @@
           <div>Date</div>
           <div>Action</div>
         </div>
-        <div id="ordersTableBody" class="loading-spinner">Loading orders...</div>
+        <div id="ordersTableBody" class="loading-spinner orders-scroll">Loading orders...</div>
+      </div>
+    </div>
+
+    <!-- DAILY REPORTS & BACKUP -->
+    <div class="section" id="sec-reports">
+      <div class="admin-topbar">
+        <div><h1>Daily Reports & Backup</h1>
+        <div class="admin-topbar-sub">Each finished day is saved automatically in your database. Download copies to your laptop or Google Drive from here.</div></div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px">
+        <button class="btn-view-order" onclick="exportOrdersCsv()">⬇️ All orders + customer details (CSV)</button>
+        <button class="btn-view-order" onclick="exportCustomersCsv()">⬇️ Customers list (CSV)</button>
+        <button class="btn-view-order" onclick="exportDailyCsv()">⬇️ Daily sales & revenue (CSV)</button>
+      </div>
+      <div class="table-wrap">
+        <div class="table-head" style="grid-template-columns:130px 80px 150px 1fr 80px 80px"><div>Date</div><div>Orders</div><div>Sales (auto)</div><div>Revenue you received</div><div>Cancelled</div><div>Delivered</div></div>
+        <div id="reportsBody" class="orders-scroll"></div>
+      </div>
+      <div class="set-hint" style="margin-top:12px">Orders = not cancelled. Sales (auto) = value of those orders. Revenue = the amount you enter yourself after counting what actually came in.</div>
+    </div>
+
+    <!-- SITE BANNERS -->
+    <div class="section" id="sec-sitesettings">
+      <div class="admin-topbar">
+        <div><h1>Site Banners</h1><div class="admin-topbar-sub">Text shown on the main page. Leave a box empty to hide it.</div></div>
+      </div>
+      <div style="background:white;border:1.5px solid var(--border);border-radius:12px;padding:24px;max-width:640px">
+        <label style="font-weight:800;font-size:.8rem">Top bar badge (red label at the very top)</label>
+        <input class="set-input" id="setBadge" maxlength="60" placeholder="e.g. 🔥 Winter Sale: Up to 30% OFF">
+        <div class="set-hint">Empty = hidden.</div>
+        <label style="font-weight:800;font-size:.8rem">Main banner tag (small label above the big heading)</label>
+        <input class="set-input" id="setHeroTag" maxlength="60" placeholder="e.g. New Arrivals">
+        <div class="set-hint">Empty = hidden.</div>
+        <label style="font-weight:800;font-size:.8rem">Line under the main heading</label>
+        <input class="set-input" id="setHeroSub" maxlength="120" placeholder="Official warranty • Cash on delivery">
+        <div class="set-hint">Empty = hidden.</div>
+        <button class="btn-view-order" style="background:#cc0000;color:white;border-color:#cc0000;padding:10px 22px" onclick="saveSiteSettings()">Save banners</button>
+        <button class="btn-view-order" style="margin-left:8px;padding:10px 22px" onclick="clearSiteBanners()">Remove all banners</button>
       </div>
     </div>
 
@@ -510,9 +570,12 @@ onAuthStateChanged(auth, function(user) {
 // LOAD DATA
 // ============================================================
 async function loadAllData() {
-  await Promise.all([loadOrders(), loadProducts()]);
+  await Promise.all([loadOrders(), loadProducts(), loadDailyReports(), loadSiteSettings()]);
   updateStats();
   renderDashboard();
+  renderReports();
+  await archiveClosedDays();
+  renderReports();
 }
 
 async function loadOrders() {
@@ -548,23 +611,21 @@ async function loadProducts() {
 
 function updateStats() {
   document.getElementById('statOrders').textContent = allOrders.length;
-  var revenue = allOrders.reduce(function(s,o){ return s + (o.total||0); }, 0);
-  document.getElementById('statRevenue').textContent = 'Rs. ' + revenue.toLocaleString();
   document.getElementById('statProducts').textContent = allProducts.length;
-  var today = new Date().toDateString();
-  var todayOrders = allOrders.filter(function(o){
-    if (!o.createdAt) return false;
-    var d = o.createdAt.toDate ? o.createdAt.toDate() : new Date(o.createdAt);
-    return d.toDateString() === today;
-  }).length;
-  document.getElementById('statToday').textContent = todayOrders;
+  var k = dayKey(new Date());
+  var t = computeDays()[k] || { orders: 0, sales: 0 };
+  document.getElementById('statToday').textContent = t.orders;
+  document.getElementById('statSalesToday').textContent = 'Rs. ' + t.sales.toLocaleString();
+  var rev = dailyDocs[k] ? dailyDocs[k].revenue : null;
+  var inp = document.getElementById('revInput');
+  if (document.activeElement !== inp) inp.value = (rev == null) ? '' : rev;
 }
 
 // ============================================================
 // DASHBOARD
 // ============================================================
 function renderDashboard() {
-  var recent = allOrders.slice(0, 5);
+  var recent = allOrders.slice(0, 10);
   if (!recent.length) {
     document.getElementById('recentOrdersList').innerHTML = '<div style="padding:32px;text-align:center;color:#888;font-size:.85rem;font-weight:700;">No orders yet.</div>';
     return;
@@ -574,19 +635,32 @@ function renderDashboard() {
     html += renderOrderRow(o);
   });
   html += '</div>';
+  html += '<div style="text-align:center;margin-top:12px"><button class="btn-view-order" onclick="document.querySelectorAll(\'.sidebar-item\')[1].click()">View all ' + allOrders.length + ' orders →</button></div>';
   document.getElementById('recentOrdersList').innerHTML = html;
 }
 
 // ============================================================
 // ORDERS
 // ============================================================
-function renderOrdersTable(orders) {
+var ordersView = [], ordersShown = 50;
+function renderOrdersTable(orders, keepCount) {
+  ordersView = orders;
+  if (!keepCount) ordersShown = 50;
+  var body = document.getElementById('ordersTableBody');
+  var label = document.getElementById('ordersCount');
   if (!orders.length) {
-    document.getElementById('ordersTableBody').innerHTML = '<div style="padding:32px;text-align:center;color:#888;font-size:.85rem;font-weight:700;">No orders found.</div>';
+    body.innerHTML = '<div style="padding:32px;text-align:center;color:#888;font-size:.85rem;font-weight:700;">No orders found.</div>';
+    if (label) label.textContent = '';
     return;
   }
-  document.getElementById('ordersTableBody').innerHTML = orders.map(renderOrderRow).join('');
+  var html = orders.slice(0, ordersShown).map(renderOrderRow).join('');
+  if (orders.length > ordersShown) {
+    html += '<div style="padding:14px;text-align:center"><button class="btn-view-order" onclick="showMoreOrders()">Show more (' + (orders.length - ordersShown) + ' older orders)</button></div>';
+  }
+  body.innerHTML = html;
+  if (label) label.textContent = 'Showing ' + Math.min(ordersShown, orders.length) + ' of ' + orders.length + ' orders (newest first). Scroll down inside the list for more.';
 }
+window.showMoreOrders = function () { ordersShown += 50; renderOrdersTable(ordersView, true); };
 
 function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 
@@ -621,17 +695,21 @@ function renderOrderRow(o) {
     +'</div>'    +'</div>';
 }
 
-window.filterOrders = function(q) {
-  var filtered = allOrders.filter(function(o){
-    return (o.orderNumber+o.name+o.phone).toLowerCase().indexOf(q.toLowerCase()) !== -1;
+var ordersFilter = { q: '', status: 'all' };
+function applyOrderFilters(keep) {
+  var q = ordersFilter.q.toLowerCase();
+  var list = allOrders.filter(function (o) {
+    if (q && (String(o.orderNumber || '') + ' ' + String(o.name || '') + ' ' + String(o.phone || '') + ' ' + String(o.txnId || '')).toLowerCase().indexOf(q) === -1) return false;
+    var st = ordersFilter.status, os = o.status || 'pending';
+    if (st === 'all') return true;
+    if (st === 'verify') return !!o.txnId && o.paymentStatus !== 'paid' && os !== 'cancelled';
+    if (st === 'unpaid') return Number(o.payNow) > 0 && o.paymentStatus !== 'paid' && os !== 'cancelled';
+    return os === st;
   });
-  renderOrdersTable(filtered);
-};
-
-window.filterOrdersByStatus = function(status) {
-  if (status === 'all') { renderOrdersTable(allOrders); return; }
-  renderOrdersTable(allOrders.filter(function(o){ return (o.status||'pending') === status; }));
-};
+  renderOrdersTable(list, keep);
+}
+window.filterOrders = function (q) { ordersFilter.q = q || ''; applyOrderFilters(); };
+window.filterOrdersByStatus = function (status) { ordersFilter.status = status; applyOrderFilters(); };
 
 window.openOrderModal = function(id) {
   var o = allOrders.find(function(x){ return x.id === id; });
@@ -700,7 +778,8 @@ function orderActionsHtml(o) {
 window.markPaidFromModal = async function (id) {
   if (!confirm('Mark this order as PAID? Only do this after you saw the money in your account.')) return;
   await window.updatePaymentStatus(id, 'paid');
-  renderOrdersTable(allOrders);
+  applyOrderFilters(true);
+  updateStats();
   window.openOrderModal(id);
 };
 
@@ -956,6 +1035,167 @@ window.saveStock = async function(id) {
     renderStockTable(allProducts);
   } catch(e) { alert('Error saving stock'); }
 };
+
+// ============================================================
+// DAILY REPORTS, BACKUP EXPORTS, SITE BANNERS
+// ============================================================
+var dailyDocs = {};
+function pad2(n) { return ('0' + n).slice(-2); }
+function dayKey(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+function orderDate(o) { if (!o.createdAt) return null; return o.createdAt.toDate ? o.createdAt.toDate() : new Date(o.createdAt); }
+var currentDayKey = dayKey(new Date());
+
+function computeDays() {
+  var days = {};
+  allOrders.forEach(function (o) {
+    var d = orderDate(o); if (!d) return;
+    var k = dayKey(d);
+    var r = days[k] || (days[k] = { key: k, orders: 0, sales: 0, cancelled: 0, delivered: 0 });
+    if (o.status === 'cancelled') { r.cancelled++; return; }
+    r.orders++; r.sales += Number(o.total) || 0;
+    if (o.status === 'delivered' || o.status === 'completed') r.delivered++;
+  });
+  return days;
+}
+
+async function loadDailyReports() {
+  try {
+    var snap = await getDocs(collection(db, 'dailyReports'));
+    dailyDocs = {};
+    snap.docs.forEach(function (d) { dailyDocs[d.id] = d.data(); });
+  } catch (e) { console.warn('dailyReports not readable yet', e); dailyDocs = {}; }
+}
+
+// Every finished day that has orders but no saved record gets a permanent record.
+async function archiveClosedDays() {
+  var days = computeDays(), today = dayKey(new Date());
+  var keys = Object.keys(days).filter(function (k) { return k < today && !dailyDocs[k]; }).sort().slice(-60);
+  for (var i = 0; i < keys.length; i++) {
+    var r = days[keys[i]];
+    var rec = { key: r.key, ordersCount: r.orders, salesAuto: r.sales, cancelledCount: r.cancelled, deliveredCount: r.delivered, revenue: null, archivedAt: serverTimestamp() };
+    try { await setDoc(doc(db, 'dailyReports', r.key), rec); dailyDocs[r.key] = rec; }
+    catch (e) { console.warn('could not archive day', r.key, e); break; }
+  }
+}
+
+window.saveRevenueFor = async function (key, raw) {
+  var txt = String(raw == null ? '' : raw).trim();
+  var v = txt === '' ? null : Number(txt);
+  if (v !== null && (!isFinite(v) || v < 0)) { alert('Please enter a valid amount.'); return; }
+  var r = computeDays()[key] || { orders: 0, sales: 0, cancelled: 0, delivered: 0 };
+  var rec = { key: key, revenue: v, ordersCount: r.orders, salesAuto: r.sales, cancelledCount: r.cancelled, deliveredCount: r.delivered, updatedAt: serverTimestamp() };
+  try {
+    await setDoc(doc(db, 'dailyReports', key), rec, { merge: true });
+    dailyDocs[key] = Object.assign({}, dailyDocs[key] || {}, rec);
+    showToast('💾', 'Revenue saved for ' + key);
+    updateStats(); renderReports();
+  } catch (e) { alert('Could not save: ' + e.message); }
+};
+window.saveTodayRevenue = function () { return window.saveRevenueFor(dayKey(new Date()), document.getElementById('revInput').value); };
+
+function renderReports() {
+  var box = document.getElementById('reportsBody');
+  if (!box) return;
+  var days = computeDays(), keys = {};
+  Object.keys(days).forEach(function (k) { keys[k] = 1; });
+  Object.keys(dailyDocs).forEach(function (k) { keys[k] = 1; });
+  var list = Object.keys(keys).sort().reverse();
+  if (!list.length) { box.innerHTML = '<div style="padding:28px;text-align:center;color:#888;font-weight:700;font-size:.85rem">No days recorded yet.</div>'; return; }
+  box.innerHTML = list.map(function (k) {
+    var r = days[k] || { orders: 0, sales: 0, cancelled: 0, delivered: 0 };
+    var st = dailyDocs[k] || {};
+    var rev = st.revenue == null ? '' : st.revenue;
+    var isToday = k === dayKey(new Date());
+    return '<div class="order-row" style="grid-template-columns:130px 80px 150px 1fr 80px 80px">'
+      + '<div class="order-cell" style="font-weight:800">' + esc(k) + (isToday ? ' <span style="color:#cc0000">(today)</span>' : '') + '</div>'
+      + '<div class="order-cell">' + r.orders + '</div>'
+      + '<div class="order-cell">Rs. ' + r.sales.toLocaleString() + '</div>'
+      + '<div class="order-cell"><input type="number" min="0" value="' + esc(rev) + '" placeholder="not entered" id="rev_' + esc(k) + '" style="width:130px;padding:5px 8px;border:1.5px solid var(--border);border-radius:6px;font-family:inherit;font-weight:700"> '
+      + '<button class="btn-view-order" onclick="saveRevenueFor(\'' + esc(k) + '\', document.getElementById(\'rev_' + esc(k) + '\').value)">Save</button></div>'
+      + '<div class="order-cell">' + r.cancelled + '</div>'
+      + '<div class="order-cell">' + r.delivered + '</div></div>';
+  }).join('');
+}
+
+// ----- CSV exports (open in Excel / Google Sheets; save to laptop or Drive) -----
+function csvCell(v) {
+  var s = v == null ? '' : String(v);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;      // stops spreadsheet formula injection
+  return '"' + s.replace(/"/g, '""') + '"';
+}
+function downloadCsv(name, rows) {
+  var csv = '\ufeff' + rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n');
+  var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+function fmtDateTime(d) { return d ? d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) : ''; }
+
+window.exportOrdersCsv = function () {
+  var rows = [['Order #', 'Date & time', 'Status', 'Payment status', 'Payment method', 'Pay now (Rs)', 'Total (Rs)', 'Transaction ID', 'Paid from', 'Customer name', 'Phone', 'Email', 'Address', 'Items', 'Notes']];
+  allOrders.forEach(function (o) {
+    rows.push([o.orderNumber, fmtDateTime(orderDate(o)), o.status || 'pending', o.paymentStatus || 'unpaid', o.payment, o.payNow || 0, o.total || 0,
+      o.txnId || '', o.payerRef || '', o.name, o.phone, o.email, o.address,
+      (o.items || []).map(function (i) { return i.name + ' x' + i.qty + ' @' + i.price; }).join('; '), o.notes || '']);
+  });
+  downloadCsv('delight-orders-' + dayKey(new Date()) + '.csv', rows);
+};
+window.exportCustomersCsv = function () {
+  var map = {};
+  allOrders.forEach(function (o) {
+    var key = String(o.phone || o.email || '').replace(/\D/g, '') || String(o.email || '');
+    var c = map[key] || (map[key] = { name: o.name, phone: o.phone, email: o.email, address: o.address, orders: 0, spent: 0, last: null });
+    if (o.status !== 'cancelled') { c.orders++; c.spent += Number(o.total) || 0; }
+    var d = orderDate(o); if (d && (!c.last || d > c.last)) { c.last = d; c.name = o.name; c.address = o.address; }
+  });
+  var rows = [['Name', 'Phone', 'Email', 'Last address', 'Orders (not cancelled)', 'Total ordered (Rs)', 'Last order']];
+  Object.keys(map).forEach(function (k) { var c = map[k]; rows.push([c.name, c.phone, c.email, c.address, c.orders, c.spent, fmtDateTime(c.last)]); });
+  downloadCsv('delight-customers-' + dayKey(new Date()) + '.csv', rows);
+};
+window.exportDailyCsv = function () {
+  var days = computeDays(), keys = {};
+  Object.keys(days).forEach(function (k) { keys[k] = 1; });
+  Object.keys(dailyDocs).forEach(function (k) { keys[k] = 1; });
+  var rows = [['Date', 'Orders (not cancelled)', 'Sales auto (Rs)', 'Revenue entered by admin (Rs)', 'Cancelled', 'Delivered']];
+  Object.keys(keys).sort().reverse().forEach(function (k) {
+    var r = days[k] || { orders: 0, sales: 0, cancelled: 0, delivered: 0 }, st = dailyDocs[k] || {};
+    rows.push([k, r.orders, r.sales, st.revenue == null ? '' : st.revenue, r.cancelled, r.delivered]);
+  });
+  downloadCsv('delight-daily-' + dayKey(new Date()) + '.csv', rows);
+};
+
+// ----- Site banners (shown on the main page) -----
+async function loadSiteSettings() {
+  try {
+    var snap = await getDoc(doc(db, 'settings', 'site'));
+    var d = snap.exists() ? snap.data() : {};
+    document.getElementById('setBadge').value = d.topbarBadge || '';
+    document.getElementById('setHeroTag').value = d.heroTag || '';
+    document.getElementById('setHeroSub').value = d.heroSub || '';
+  } catch (e) { console.warn('settings not readable yet', e); }
+}
+window.saveSiteSettings = async function () {
+  var rec = {
+    topbarBadge: document.getElementById('setBadge').value.trim().slice(0, 60),
+    heroTag: document.getElementById('setHeroTag').value.trim().slice(0, 60),
+    heroSub: document.getElementById('setHeroSub').value.trim().slice(0, 120),
+    updatedAt: serverTimestamp()
+  };
+  try { await setDoc(doc(db, 'settings', 'site'), rec); showToast('🎨', 'Banners saved — refresh the main page to see them'); }
+  catch (e) { alert('Could not save: ' + e.message); }
+};
+window.clearSiteBanners = async function () {
+  if (!confirm('Remove all banners from the main page?')) return;
+  ['setBadge', 'setHeroTag', 'setHeroSub'].forEach(function (id) { document.getElementById(id).value = ''; });
+  await window.saveSiteSettings();
+};
+
+// New day started while the page was open: refresh so "today" resets.
+setInterval(function () {
+  if (dayKey(new Date()) !== currentDayKey) { currentDayKey = dayKey(new Date()); loadAllData(); }
+}, 60000);
 
 // ============================================================
 // NAVIGATION
