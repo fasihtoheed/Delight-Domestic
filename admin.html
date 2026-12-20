@@ -408,6 +408,17 @@ window.updateOrderStatus = async function(id, status) {
   }
 };
 
+window.updatePaymentStatus = async function(id, paymentStatus) {
+  try {
+    await setDoc(doc(db, 'orders', id), { paymentStatus: paymentStatus }, { merge: true });
+    var o = allOrders.find(function(x){ return x.id === id; });
+    if (o) o.paymentStatus = paymentStatus;
+    showToast('✅', 'Payment marked ' + paymentStatus);
+  } catch(e) {
+    alert('Error updating payment status: ' + e.message);
+  }
+};
+
 function showToast(icon, msg) {
   var t = document.createElement('div');
   t.style.cssText = 'position:fixed;bottom:24px;right:24px;background:white;border:1.5px solid #e8d8d8;border-left:4px solid #00a651;border-radius:8px;padding:12px 20px;font-family:Nunito,sans-serif;font-weight:700;font-size:.85rem;z-index:9999;box-shadow:0 8px 32px rgba(0,0,0,.12);';
@@ -576,6 +587,8 @@ function renderOrdersTable(orders) {
   document.getElementById('ordersTableBody').innerHTML = orders.map(renderOrderRow).join('');
 }
 
+function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
 function renderOrderRow(o) {
   var date = '';
   if (o.createdAt) {
@@ -583,17 +596,24 @@ function renderOrderRow(o) {
     date = d.toLocaleDateString('en-PK');
   }
   return '<div class="order-row">'
-    +'<div class="order-cell order-num">'+o.orderNumber+'</div>'
-    +'<div class="order-cell"><div style="font-weight:800;font-size:.8rem">'+o.name+'</div><div style="font-size:.7rem;color:#888">'+o.phone+'</div></div>'
-    +'<div class="order-cell">'+o.payment+'</div>'
+    +'<div class="order-cell order-num">'+esc(o.orderNumber)+'</div>'
+    +'<div class="order-cell"><div style="font-weight:800;font-size:.8rem">'+esc(o.name)+'</div><div style="font-size:.7rem;color:#888">'+esc(o.phone)+'</div></div>'
+    +'<div class="order-cell">'+esc(o.payment)+'</div>'
     +'<div class="order-cell" style="font-weight:900">Rs. '+(o.total||0).toLocaleString()+'</div>'
     +'<div class="order-cell">'+date+'</div>'
     +'<div class="order-cell" style="display:flex;gap:4px;flex-direction:column;">'
     +'<button class="btn-view-order" onclick="openOrderModal(\''+o.id+'\')">View</button>'
     +'<select onchange="updateOrderStatus(\''+o.id+'\',this.value)" style="font-size:.65rem;padding:3px 6px;border:1.5px solid var(--border);border-radius:4px;font-family:Nunito,sans-serif;font-weight:700;cursor:pointer;background:white;">'
     +'<option value="pending"'+((!o.status||o.status==='pending')?' selected':'')+'>Pending</option>'
+    +'<option value="confirmed"'+(o.status==='confirmed'?' selected':'')+'>Confirmed</option>'
     +'<option value="shipped"'+(o.status==='shipped'?' selected':'')+'>Shipped</option>'
     +'<option value="delivered"'+(o.status==='delivered'?' selected':'')+'>Delivered</option>'
+    +'<option value="cancelled"'+(o.status==='cancelled'?' selected':'')+'>Cancelled</option>'
+    +'</select>'
+    +'<select onchange="updatePaymentStatus(\''+o.id+'\',this.value)" style="font-size:.65rem;padding:3px 6px;border:1.5px solid var(--border);border-radius:4px;font-family:Nunito,sans-serif;font-weight:700;cursor:pointer;background:white;">'
+    +'<option value="unpaid"'+((!o.paymentStatus||o.paymentStatus==='unpaid')?' selected':'')+'>Unpaid</option>'
+    +'<option value="paid"'+(o.paymentStatus==='paid'?' selected':'')+'>Paid</option>'
+    +'<option value="refunded"'+(o.paymentStatus==='refunded'?' selected':'')+'>Refunded</option>'
     +'</select>'
     +'</div>'    +'</div>';
 }
@@ -615,17 +635,17 @@ window.openOrderModal = function(id) {
   if (!o) return;
   document.getElementById('modalOrderTitle').textContent = 'Order #' + o.orderNumber;
   var itemsHtml = (o.items||[]).map(function(item){
-    return '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #f0f0f0;font-size:.8rem"><span>'+item.name+' × '+item.qty+'</span><span style="font-weight:800">'+item.price+'</span></div>';
+    return '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #f0f0f0;font-size:.8rem"><span>'+esc(item.name)+' × '+esc(item.qty)+'</span><span style="font-weight:800">'+esc(item.price)+'</span></div>';
   }).join('');
   document.getElementById('modalOrderBody').innerHTML =
-    '<div class="detail-row"><span class="detail-label">Order Number</span><span class="detail-value" style="color:#cc0000;font-size:1.1rem">'+o.orderNumber+'</span></div>'
-    +'<div class="detail-row"><span class="detail-label">Customer Name</span><span class="detail-value">'+o.name+'</span></div>'
-    +'<div class="detail-row"><span class="detail-label">Phone</span><span class="detail-value">'+o.phone+'</span></div>'
-    +'<div class="detail-row"><span class="detail-label">Email</span><span class="detail-value">'+o.email+'</span></div>'
-    +'<div class="detail-row"><span class="detail-label">Address</span><span class="detail-value">'+o.address+'</span></div>'
-    +'<div class="detail-row"><span class="detail-label">Payment</span><span class="detail-value">'+o.payment+'</span></div>'
+    '<div class="detail-row"><span class="detail-label">Order Number</span><span class="detail-value" style="color:#cc0000;font-size:1.1rem">'+esc(o.orderNumber)+'</span></div>'
+    +'<div class="detail-row"><span class="detail-label">Customer Name</span><span class="detail-value">'+esc(o.name)+'</span></div>'
+    +'<div class="detail-row"><span class="detail-label">Phone</span><span class="detail-value">'+esc(o.phone)+'</span></div>'
+    +'<div class="detail-row"><span class="detail-label">Email</span><span class="detail-value">'+esc(o.email)+'</span></div>'
+    +'<div class="detail-row"><span class="detail-label">Address</span><span class="detail-value">'+esc(o.address)+'</span></div>'
+    +'<div class="detail-row"><span class="detail-label">Payment</span><span class="detail-value">'+esc(o.payment)+' ('+esc(o.paymentStatus||'unpaid')+')</span></div>'
     +'<div class="detail-row"><span class="detail-label">Total</span><span class="detail-value" style="font-size:1.1rem">Rs. '+(o.total||0).toLocaleString()+'</span></div>'
-    +(o.notes ? '<div class="detail-row"><span class="detail-label">Notes</span><span class="detail-value">'+o.notes+'</span></div>' : '')
+    +(o.notes ? '<div class="detail-row"><span class="detail-label">Notes</span><span class="detail-value">'+esc(o.notes)+'</span></div>' : '')
     +'<div style="margin-top:16px;font-size:.75rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#888;margin-bottom:8px;">Order Items</div>'
     + itemsHtml;
   document.getElementById('orderModal').classList.add('open');
