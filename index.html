@@ -1361,6 +1361,28 @@ function filterCat(btn, cat) { goCategory(btn, cat); }
 var cartItems = []; // {id, name, brand, price, priceNum, emoji, qty}
 var wishItems = []; // {id, name, brand, price, emoji}
 
+// Restore the saved cart after a page refresh (same 'dd_cart' key that
+// checkout and the product page use).
+(function restoreCart() {
+  try {
+    var saved = JSON.parse(localStorage.getItem('dd_cart') || '[]');
+    if (!Array.isArray(saved)) return;
+    cartItems = saved.filter(function(x) {
+      return x && x.id != null && x.name && Number(x.qty) > 0 && Number(x.priceNum) > 0;
+    });
+    cartTotal = cartItems.reduce(function(s, x) { return s + Number(x.qty); }, 0);
+    var el = document.getElementById('cartCount');
+    if (el) {
+      el.textContent = cartTotal;
+      if (cartTotal > 0) el.classList.add('show');
+    }
+    if (typeof updateDeliveryLock === 'function') updateDeliveryLock();
+  } catch (e) {
+    console.warn('Could not restore cart', e);
+    cartItems = [];
+  }
+})();
+
 function addToCart(name, id) {
   var p = products.find(function(x){ return x.id === parseInt(id); });
   if (!p) return;
