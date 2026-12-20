@@ -372,7 +372,7 @@
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
-import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+import { getFirestore, collection, addDoc, serverTimestamp, doc, getDoc, runTransaction } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBwvJO0xnSZsZrgS9HH8WvPRnHGfdxssHY",
@@ -390,6 +390,51 @@ window._db = db;
 window._collection = collection;
 window._addDoc = addDoc;
 window._serverTimestamp = serverTimestamp;
+
+// Saves the order safely: prices are re-read from the database and the
+// order number comes from a shared counter (never repeats).
+window.saveOrderToDb = async function(form) {
+  var fresh = [];
+  for (var i = 0; i < cartItems.length; i++) {
+    var it = cartItems[i];
+    var qty = parseInt(it.qty, 10);
+    if (!(qty >= 1 && qty <= 20)) throw new Error('bad-qty');
+    var snap = await getDoc(doc(db, 'products', String(it.id)));
+    if (!snap.exists()) throw new Error('product-missing');
+    var p = snap.data();
+    var priceNum = pNum(p.price);
+    if (!priceNum) throw new Error('bad-price');
+    fresh.push({ id: it.id, name: p.name || it.name || '', brand: p.brand || it.brand || '', emoji: p.emoji || it.emoji || '',
+                 price: p.price, priceNum: priceNum, qty: qty });
+  }
+  var total = fresh.reduce(function(s, x){ return s + x.priceNum * x.qty; }, 0);
+  var counterRef = doc(db, 'counters', 'orders');
+  var orderRef = doc(collection(db, 'orders'));
+  var orderNumber = '';
+  await runTransaction(db, async function(tx) {
+    var c = await tx.get(counterRef);
+    var next = c.exists() ? ((c.data().last || 0) + 1) : 1;
+    orderNumber = 'DD-' + (1000 + next);
+    tx.set(counterRef, { last: next });
+    tx.set(orderRef, {
+      orderNumber: orderNumber,
+      name: form.name,
+      phone: form.phone,
+      email: window.currentUser.email,
+      uid: window.currentUser.uid,
+      address: form.address,
+      payment: form.payment,
+      items: fresh,
+      total: total,
+      notes: form.notes || '',
+      status: 'pending',
+      paymentStatus: 'unpaid',
+      createdAt: serverTimestamp()
+    });
+  });
+  return { orderNum: orderNumber, name: form.name, phone: form.phone, email: window.currentUser.email,
+           address: form.address, payment: form.payment, items: fresh, total: total, notes: form.notes || '' };
+};
 var cartItems = [];
 var selectedPayment = '';
 var orderData = null;
@@ -562,78 +607,73 @@ window.validateForm = function() {
   return valid;
 }
 
+function readForm() {
+  return {
+    name: document.getElementById('fname').value.trim(),
+    phone: document.getElementById('phone').value.trim(),
+    address: document.getElementById('address').value.trim() + ', ' + document.getElementById('city').value,
+    payment: selectedPayment === 'cod' ? 'Cash on Delivery' : selectedPayment === 'jazz' ? 'JazzCash' : 'MCB Bank',
+    notes: document.getElementById('notes').value.trim()
+  };
+}
+
 window.placeOrder = async function() {
   if (!validateForm()) return;
-
   if (!window.currentUser) {
     showAuthNotice('Please sign in with Google before placing your order.');
     showAuthGate();
     return;
   }
-
-  var orderNum = getNextOrderNumber();
-  orderData = {
-    orderNum: orderNum,
-    name: document.getElementById('fname').value,
-    phone: document.getElementById('phone').value,
-    email: window.currentUser.email, // must match auth email per Firestore rules
-    address: document.getElementById('address').value + ', ' + document.getElementById('city').value,
-    payment: selectedPayment === 'cod' ? 'Cash on Delivery' : selectedPayment === 'jazz' ? 'JazzCash' : 'MCB Bank',
-    items: cartItems.slice(),
-    total: cartItems.reduce(function(s,x){ return s + pNum(x.price)*x.qty; }, 0),
-    notes: document.getElementById('notes').value
-  };
-
   var placeBtn = document.getElementById('btnPlaceOrder');
   if (placeBtn) placeBtn.disabled = true;
-
   try {
-    await addDoc(collection(db, 'orders'), {
-      orderNumber: orderData.orderNum,
-      name: orderData.name,
-      phone: orderData.phone,
-      email: orderData.email,
-      address: orderData.address,
-      payment: orderData.payment,
-      items: orderData.items,
-      total: orderData.total,
-      notes: orderData.notes || '',
-      status: 'pending',
-      createdAt: serverTimestamp()
-    });
+    orderData = await saveOrderToDb(readForm());
     showSuccess();
   } catch(e) {
-    console.error('Firebase save error:', e);
+    console.error('Order save error:', e);
     var msg = (e && e.code === 'permission-denied')
       ? 'We couldn\'t save your order — please make sure you\'re signed in and try again.'
-      : 'Something went wrong placing your order. Please try again or order via WhatsApp instead.';
+      : (e && (e.message === 'product-missing' || e.message === 'bad-price'))
+        ? 'One of the items in your cart is no longer available. Please go back and refresh your cart.'
+        : 'Something went wrong placing your order. Please try again or order via WhatsApp instead.';
     showAuthNotice(msg);
   } finally {
     if (placeBtn) placeBtn.disabled = false;
   }
 }
 
-window.placeOrderWhatsApp = function(){
+window.placeOrderWhatsApp = async function(){
   if (!validateForm()) return;
-  var orderNum = getNextOrderNumber();
-  var itemsList = cartItems.map(function(x){ return '• '+x.name+' x'+x.qty+' ('+x.price+')'; }).join('\n');
-  var total = cartItems.reduce(function(s,x){ return s + pNum(x.price)*x.qty; }, 0);
-  var payMethod = selectedPayment === 'cod' ? 'Cash on Delivery' : selectedPayment === 'jazz' ? 'JazzCash' : 'MCB Bank';
-  var msg = '🛒 NEW ORDER — Delight Domestics\n\n'
-    + 'Order #: ' + orderNum + '\n'
-    + 'Name: ' + document.getElementById('fname').value + '\n'
-    + 'Phone: ' + document.getElementById('phone').value + '\n'
-    + 'Email: ' + document.getElementById('email').value + '\n'
-    + 'Address: ' + document.getElementById('address').value + ', ' + document.getElementById('city').value + '\n'
-    + 'Payment: ' + payMethod + '\n\n'
-    + 'Items:\n' + itemsList + '\n\n'
-    + 'Total: Rs. ' + total.toLocaleString()
-    + (document.getElementById('notes').value ? '\n\nNotes: ' + document.getElementById('notes').value : '');
-  orderData = {orderNum:orderNum, name:document.getElementById('fname').value, phone:document.getElementById('phone').value, email:document.getElementById('email').value, address:document.getElementById('address').value+', '+document.getElementById('city').value, payment:payMethod, items:cartItems.slice(), total:total};
-  localStorage.removeItem('dd_cart');
-  window.open('https://wa.me/923008076625?text=' + encodeURIComponent(msg), '_blank');
-  showSuccess();
+  if (!window.currentUser) {
+    showAuthNotice('Please sign in with Google before placing your order.');
+    showAuthGate();
+    return;
+  }
+  var waBtn = document.getElementById('btnWaOrder');
+  if (waBtn) waBtn.disabled = true;
+  try {
+    orderData = await saveOrderToDb(readForm());
+    var itemsList = orderData.items.map(function(x){ return '• '+x.name+' x'+x.qty+' ('+x.price+')'; }).join('\n');
+    var msg = '🛒 NEW ORDER — Delight Domestics\n\n'
+      + 'Order #: ' + orderData.orderNum + '\n'
+      + 'Name: ' + orderData.name + '\n'
+      + 'Phone: ' + orderData.phone + '\n'
+      + 'Address: ' + orderData.address + '\n'
+      + 'Payment: ' + orderData.payment + '\n\n'
+      + 'Items:\n' + itemsList + '\n\n'
+      + 'Total: Rs. ' + orderData.total.toLocaleString()
+      + (orderData.notes ? '\n\nNotes: ' + orderData.notes : '');
+    showSuccess();
+    window.open('https://wa.me/923008076625?text=' + encodeURIComponent(msg), '_blank');
+  } catch(e) {
+    console.error('Order save error:', e);
+    showAuthNotice('Something went wrong placing your order. Please try again.');
+  } finally {
+    if (waBtn) waBtn.disabled = false;
+  }
 }
+
+function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 
 window.showSuccess = function() {
   localStorage.removeItem('dd_cart');
@@ -643,10 +683,10 @@ window.showSuccess = function() {
   document.getElementById('orderNumDisplay').textContent = orderData.orderNum;
   var payLabel = {'cod':'Cash on Delivery','jazz':'JazzCash','mcb':'MCB Bank Transfer'};
   document.getElementById('successDetails').innerHTML =
-    '<div class="success-detail-row"><span class="success-detail-label">Name</span><span class="success-detail-value">'+orderData.name+'</span></div>'
-    +'<div class="success-detail-row"><span class="success-detail-label">Phone</span><span class="success-detail-value">'+orderData.phone+'</span></div>'
-    +'<div class="success-detail-row"><span class="success-detail-label">Address</span><span class="success-detail-value">'+orderData.address+'</span></div>'
-    +'<div class="success-detail-row"><span class="success-detail-label">Payment</span><span class="success-detail-value">'+orderData.payment+'</span></div>'
+    '<div class="success-detail-row"><span class="success-detail-label">Name</span><span class="success-detail-value">'+esc(orderData.name)+'</span></div>'
+    +'<div class="success-detail-row"><span class="success-detail-label">Phone</span><span class="success-detail-value">'+esc(orderData.phone)+'</span></div>'
+    +'<div class="success-detail-row"><span class="success-detail-label">Address</span><span class="success-detail-value">'+esc(orderData.address)+'</span></div>'
+    +'<div class="success-detail-row"><span class="success-detail-label">Payment</span><span class="success-detail-value">'+esc(orderData.payment)+'</span></div>'
     +'<div class="success-detail-row"><span class="success-detail-label">Items</span><span class="success-detail-value">'+orderData.items.length+' item(s)</span></div>'
     +'<div class="success-detail-row"><span class="success-detail-label">Total</span><span class="success-detail-value">Rs. '+orderData.total.toLocaleString()+'</span></div>';
   window.scrollTo({top:0, behavior:'smooth'});
