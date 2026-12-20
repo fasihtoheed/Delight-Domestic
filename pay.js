@@ -15,8 +15,8 @@
     advanceAmount: 1000,
 
     // Leave number/iban empty ('') to hide a method until it is filled in.
-    jazzcash:  { number: '03476955984', title: 'Suleman Touheed' },
-    easypaisa: { number: '',             title: '' },
+    jazzcash:  { number: '03476955984', title: 'Suleman Touheed', iban: 'PK70JCMA0406923476955984' },   // iban = your JazzCash account IBAN (for the QR)
+    easypaisa: { number: '',             title: '',             iban: '' },   // iban = your Easypaisa account IBAN (for the QR)
     bank: {
       bankName: 'MCB',
       title: 'Toheed Ahmed',
@@ -119,33 +119,38 @@
     return '<div class="ddp-row"><span class="ddp-label">' + esc(label) + '</span><span class="ddp-value">' + esc(value) + '</span>' +
            (copyValue ? copyBtn(copyValue) : '') + '</div>';
   }
+  function qrBlock(iban, order, payNow) {
+    try {
+      var payload = DDPay.buildRaastQr({ iban: iban, amount: payNow, particulars: order.orderNumber });
+      var img = DDPay.qrDataUrl(payload);
+      if (!img) return '';
+      return '<div class="ddp-qr"><img src="' + img + '" alt="Payment QR code" width="200" height="200">' +
+             '<div class="ddp-qr-note">Scan with any Pakistani banking or wallet app (Raast QR). On the same phone? ' +
+             '<a href="' + img + '" download="payment-' + esc(order.orderNumber) + '.png">Save this QR image</a> ' +
+             'and use “Scan from gallery / Upload QR” in your app. The amount is pre-filled — check it reads <b>' +
+             esc(money(payNow)) + '</b> before you confirm.</div></div>';
+    } catch (e) { return ''; }
+  }
+
   function methodCard(key, order, payNow) {
     var c = DDPay.config, h = '';
     if (key === 'jazz') {
       h += '<div class="ddp-card"><div class="ddp-card-title">JazzCash</div>' +
            row('Send to', c.jazzcash.number, c.jazzcash.number.replace(/\D/g, '')) +
-           row('Account name', c.jazzcash.title) + '</div>';
+           row('Account name', c.jazzcash.title) +
+           (DDPay.isValidIban(c.jazzcash.iban) ? qrBlock(c.jazzcash.iban, order, payNow) : '') + '</div>';
     } else if (key === 'easy') {
       h += '<div class="ddp-card"><div class="ddp-card-title">Easypaisa</div>' +
            row('Send to', c.easypaisa.number, c.easypaisa.number.replace(/\D/g, '')) +
-           row('Account name', c.easypaisa.title) + '</div>';
+           row('Account name', c.easypaisa.title) +
+           (DDPay.isValidIban(c.easypaisa.iban) ? qrBlock(c.easypaisa.iban, order, payNow) : '') + '</div>';
     } else if (key === 'bank') {
       h += '<div class="ddp-card"><div class="ddp-card-title">Bank transfer — ' + esc(c.bank.bankName) + '</div>' +
            row('Account name', c.bank.title);
       if (c.bank.accountNumber) h += row('Account no.', c.bank.accountNumber, c.bank.accountNumber.replace(/\s/g, ''));
       if (DDPay.hasIban()) {
         h += row('IBAN', c.bank.iban, c.bank.iban.replace(/\s/g, ''));
-        try {
-          var payload = DDPay.buildRaastQr({ iban: c.bank.iban, amount: payNow, particulars: order.orderNumber });
-          var img = DDPay.qrDataUrl(payload);
-          if (img) {
-            h += '<div class="ddp-qr"><img src="' + img + '" alt="Payment QR code" width="200" height="200">' +
-                 '<div class="ddp-qr-note">Scan with any Pakistani banking app (Raast QR). On the same phone? ' +
-                 '<a href="' + img + '" download="payment-' + esc(order.orderNumber) + '.png">Save this QR image</a> ' +
-                 'and use “Scan from gallery / Upload QR” in your banking app. The amount is pre-filled — check it reads <b>' +
-                 esc(money(payNow)) + '</b> before you confirm.</div></div>';
-          }
-        } catch (e) { /* no QR, details above still work */ }
+        h += qrBlock(c.bank.iban, order, payNow);
       }
       h += '</div>';
     }
