@@ -278,30 +278,25 @@
         <h3>Select Payment Method</h3>
       </div>
       <div class="form-body">
-        <div class="payment-options">
+        <div class="payment-options" id="payOptions">
           <div class="pay-option" id="payCOD" onclick="selectPayment('cod')">
             <img src="images/logos/cod.jpg" alt="COD">
             <div class="pay-option-name">Cash on Delivery</div>
           </div>
-          <div class="pay-option" id="payJazz" onclick="selectPayment('jazz')">
+          <div class="pay-option" id="payJazz" onclick="selectPayment('jazz')" style="display:none">
             <img src="images/logos/jazz.png" alt="JazzCash">
             <div class="pay-option-name">JazzCash</div>
           </div>
-          <div class="pay-option" id="payMCB" onclick="selectPayment('mcb')">
-            <img src="images/logos/Mcb.png" alt="MCB">
-            <div class="pay-option-name">MCB Bank</div>
+          <div class="pay-option" id="payEasy" onclick="selectPayment('easy')" style="display:none">
+            <div style="height:36px;display:flex;align-items:center;justify-content:center;font-size:1.5rem;margin-bottom:8px">📱</div>
+            <div class="pay-option-name">Easypaisa</div>
+          </div>
+          <div class="pay-option" id="payMCB" onclick="selectPayment('bank')" style="display:none">
+            <img src="images/logos/Mcb.png" alt="Bank">
+            <div class="pay-option-name">Bank / Raast QR</div>
           </div>
         </div>
-        <div class="pay-detail-box" id="jazzDetail">
-          <div class="pay-detail-title">Send Payment To</div>
-          <div class="pay-detail-number">0300-8076625</div>
-          <div class="pay-detail-name">Toheed Ahmed — JazzCash</div>
-        </div>
-        <div class="pay-detail-box" id="mcbDetail">
-          <div class="pay-detail-title">Transfer To Account</div>
-          <div class="pay-detail-number">1234-5678-9012-3456</div>
-          <div class="pay-detail-name">Toheed Ahmed — MCB Bank</div>
-        </div>
+        <div class="pay-detail-box" id="payInfoBox"></div>
         <span class="form-error" id="payErr" style="display:none;margin-top:10px;">Please select a payment method</span>
       </div>
     </div>
@@ -316,7 +311,7 @@
         <div class="terms-box">
           <input type="checkbox" id="termsCheck" onchange="updateOrderBtn()">
           <label class="terms-label" for="termsCheck">
-            I agree to the <a href="information.html#terms" target="_blank">Terms & Conditions</a> and <a href="information.html#terms" target="_blank">Privacy Policy</a> of Delight Domestics.</label>
+            I agree to the <a href="information.html#terms" target="_blank">Terms & Conditions</a> and <a href="information.html#terms" target="_blank">Privacy Policy</a> of Delight Domestics. I understand that if I refuse a confirmed order without a valid reason, delivery charges may be charged to me and I may be blocked from future Cash on Delivery orders.</label>
         </div>
         <button class="btn-place-order" id="btnPlaceOrder" onclick="placeOrder()" disabled>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
@@ -353,12 +348,13 @@
 <div class="success-wrap" id="successWrap">
   <div class="success-icon">✅</div>
   <div class="success-title">Order Placed Successfully!</div>
-  <div class="success-sub">Thank you for your order. We will contact you shortly to confirm delivery.</div>
+  <div class="success-sub" id="successSub">Thank you for your order. We will contact you shortly to confirm delivery.</div>
   <div class="order-number-box">
     <div class="order-num-label">Your Order Number</div>
     <div class="order-num-value" id="orderNumDisplay">1ABC</div>
     <div style="font-size:.82rem;color:#cc0000;margin-top:8px;font-weight:900;">📌 Please save this order number for tracking your order.</div> </div>
   <div class="success-details" id="successDetails"></div>
+  <div id="payPanel"></div>
   <div style="margin-top:8px">
     <a href="index.html" class="btn-back-home">← Continue Shopping</a>
     <button class="btn-wa-confirm" id="btnWaConfirm" onclick="confirmOnWhatsApp()">
@@ -369,10 +365,12 @@
 </div>
 
 
+<script src="qrcode.js"></script>
+<script src="pay.js"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
-import { getFirestore, collection, addDoc, serverTimestamp, doc, getDoc, runTransaction } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+import { getFirestore, collection, addDoc, serverTimestamp, doc, getDoc, updateDoc, runTransaction } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBwvJO0xnSZsZrgS9HH8WvPRnHGfdxssHY",
@@ -408,6 +406,15 @@ window.saveOrderToDb = async function(form) {
                  price: p.price, priceNum: priceNum, qty: qty });
   }
   var total = fresh.reduce(function(s, x){ return s + x.priceNum * x.qty; }, 0);
+  var payNow = DDPay.payNowFor(total, form.payment);
+
+  // Blocked customers (refused earlier deliveries) cannot place orders.
+  var phoneKey = form.phone.replace(/\D/g, '');
+  var emailKey = String(window.currentUser.email || '').toLowerCase();
+  var b1 = await getDoc(doc(db, 'blocked', phoneKey));
+  var b2 = await getDoc(doc(db, 'blocked', emailKey));
+  if (b1.exists() || b2.exists()) throw new Error('blocked');
+
   var counterRef = doc(db, 'counters', 'orders');
   var orderRef = doc(collection(db, 'orders'));
   var orderNumber = '';
@@ -426,13 +433,14 @@ window.saveOrderToDb = async function(form) {
       payment: form.payment,
       items: fresh,
       total: total,
+      payNow: payNow,
       notes: form.notes || '',
       status: 'pending',
       paymentStatus: 'unpaid',
       createdAt: serverTimestamp()
     });
   });
-  return { orderNum: orderNumber, name: form.name, phone: form.phone, email: window.currentUser.email,
+  return { id: orderRef.id, payNow: payNow, orderNum: orderNumber, name: form.name, phone: form.phone, email: window.currentUser.email,
            address: form.address, payment: form.payment, items: fresh, total: total, notes: form.notes || '' };
 };
 var cartItems = [];
@@ -510,7 +518,16 @@ window.getNextOrderNumber = function(){
   return code;
 }
 
+window.setupPaymentTiles = function() {
+  var av = DDPay.available().map(function(m){ return m.key; });
+  var map = { jazz: 'payJazz', easy: 'payEasy', bank: 'payMCB' };
+  Object.keys(map).forEach(function(k){
+    document.getElementById(map[k]).style.display = av.indexOf(k) >= 0 ? '' : 'none';
+  });
+}
+
 window.init = function() {
+  setupPaymentTiles();
   loadCart();
   if (!cartItems.length) {
     document.getElementById('emptyCartWrap').style.display = 'block';
@@ -571,13 +588,38 @@ window.removeItem = function(i) {
   renderSummary();
 }
 
+window.cartTotalNow = function() {
+  return cartItems.reduce(function(s,x){ return s + pNum(x.price)*x.qty; }, 0);
+}
+
+window.payLabel = function(method) {
+  return method === 'cod' ? 'Cash on Delivery' : method === 'jazz' ? 'JazzCash' : method === 'easy' ? 'Easypaisa' : 'Bank Transfer';
+}
+
 window.selectPayment = function(method) {
   selectedPayment = method;
   document.querySelectorAll('.pay-option').forEach(function(el){ el.classList.remove('selected'); });
-  document.querySelectorAll('.pay-detail-box').forEach(function(el){ el.classList.remove('show'); });
-  if (method === 'cod') document.getElementById('payCOD').classList.add('selected');
-  if (method === 'jazz') { document.getElementById('payJazz').classList.add('selected'); document.getElementById('jazzDetail').classList.add('show'); }
-  if (method === 'mcb') { document.getElementById('payMCB').classList.add('selected'); document.getElementById('mcbDetail').classList.add('show'); }
+  var tile = { cod:'payCOD', jazz:'payJazz', easy:'payEasy', bank:'payMCB' }[method];
+  if (tile) document.getElementById(tile).classList.add('selected');
+  var box = document.getElementById('payInfoBox');
+  var total = cartTotalNow();
+  var due = DDPay.payNowFor(total, payLabel(method));
+  var html;
+  if (method === 'cod' && due > 0) {
+    html = '<div class="pay-detail-title">Advance needed for orders above ' + DDPay.money(DDPay.config.advanceThreshold) + '</div>'
+      + '<div style="font-size:.85rem;line-height:1.55;font-weight:600">To filter out fake orders, we ask for a <b>' + DDPay.money(due)
+      + ' advance</b> on larger Cash on Delivery orders. It is <b>deducted from your bill</b> — you pay the remaining <b>'
+      + DDPay.money(total - due) + '</b> when the product arrives. After you place the order you will get a QR code and account details to pay the advance.</div>';
+  } else if (method === 'cod') {
+    html = '<div class="pay-detail-title">Cash on Delivery</div><div style="font-size:.85rem;line-height:1.55;font-weight:600">Pay <b>'
+      + DDPay.money(total) + '</b> in cash when your order arrives. We will call or WhatsApp you to confirm your order first.</div>';
+  } else {
+    html = '<div class="pay-detail-title">Online payment</div><div style="font-size:.85rem;line-height:1.55;font-weight:600">You will pay <b>'
+      + DDPay.money(due) + '</b> right after placing the order — account details and a payment QR code will be shown on the next screen. '
+      + 'We confirm your order once we verify the payment.</div>';
+  }
+  box.innerHTML = html;
+  box.classList.add('show');
   document.getElementById('payErr').style.display = 'none';
   updateOrderBtn();
 }
@@ -612,7 +654,7 @@ function readForm() {
     name: document.getElementById('fname').value.trim(),
     phone: document.getElementById('phone').value.trim(),
     address: document.getElementById('address').value.trim() + ', ' + document.getElementById('city').value,
-    payment: selectedPayment === 'cod' ? 'Cash on Delivery' : selectedPayment === 'jazz' ? 'JazzCash' : 'MCB Bank',
+    payment: payLabel(selectedPayment),
     notes: document.getElementById('notes').value.trim()
   };
 }
@@ -633,7 +675,9 @@ window.placeOrder = async function() {
     console.error('Order save error:', e);
     var msg = (e && e.code === 'permission-denied')
       ? 'We couldn\'t save your order — please make sure you\'re signed in and try again.'
-      : (e && (e.message === 'product-missing' || e.message === 'bad-price'))
+      : (e && e.message === 'blocked')
+        ? 'We are unable to accept this order online. Please contact us on WhatsApp: 0300-8076625.'
+        : (e && (e.message === 'product-missing' || e.message === 'bad-price'))
         ? 'One of the items in your cart is no longer available. Please go back and refresh your cart.'
         : 'Something went wrong placing your order. Please try again or order via WhatsApp instead.';
     showAuthNotice(msg);
@@ -659,7 +703,7 @@ window.placeOrderWhatsApp = async function(){
       + 'Name: ' + orderData.name + '\n'
       + 'Phone: ' + orderData.phone + '\n'
       + 'Address: ' + orderData.address + '\n'
-      + 'Payment: ' + orderData.payment + '\n\n'
+      + 'Payment: ' + orderData.payment + (orderData.payNow > 0 ? ' (pay now: Rs. ' + orderData.payNow.toLocaleString() + ')' : '') + '\n\n'
       + 'Items:\n' + itemsList + '\n\n'
       + 'Total: Rs. ' + orderData.total.toLocaleString()
       + (orderData.notes ? '\n\nNotes: ' + orderData.notes : '');
@@ -689,6 +733,17 @@ window.showSuccess = function() {
     +'<div class="success-detail-row"><span class="success-detail-label">Payment</span><span class="success-detail-value">'+esc(orderData.payment)+'</span></div>'
     +'<div class="success-detail-row"><span class="success-detail-label">Items</span><span class="success-detail-value">'+orderData.items.length+' item(s)</span></div>'
     +'<div class="success-detail-row"><span class="success-detail-label">Total</span><span class="success-detail-value">Rs. '+orderData.total.toLocaleString()+'</span></div>';
+  var panel = document.getElementById('payPanel');
+  panel.innerHTML = '';
+  if (orderData.payNow > 0) {
+    document.getElementById('successSub').textContent = 'Your order is saved. Complete the payment below so we can confirm it.';
+    DDPay.mountPanel(panel, {
+      orderNumber: orderData.orderNum, payment: orderData.payment, total: orderData.total,
+      payNow: orderData.payNow, paymentStatus: 'unpaid', status: 'pending'
+    }, function(txnId, payerRef) {
+      return updateDoc(doc(db, 'orders', orderData.id), { txnId: txnId, payerRef: payerRef || '', txnSubmittedAt: serverTimestamp() });
+    });
+  }
   window.scrollTo({top:0, behavior:'smooth'});
 }
 
