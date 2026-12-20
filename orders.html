@@ -62,6 +62,19 @@
     .empty-icon { font-size: 3rem; margin-bottom: 10px; }
     .empty-text { color: var(--text-muted); }
     
+    .timeline { display: flex; align-items: flex-start; margin: 4px 0 20px; }
+    .tl-step { flex: 1; text-align: center; position: relative; font-size: .7rem; font-weight: 800; color: var(--text-muted); }
+    .tl-step::before { content: ''; position: absolute; top: 11px; left: -50%; width: 100%; height: 3px; background: #e4e4e4; z-index: 0; }
+    .tl-step:first-child::before { display: none; }
+    .tl-dot { width: 24px; height: 24px; border-radius: 50%; background: #e4e4e4; color: #fff; margin: 0 auto 6px; display: flex; align-items: center; justify-content: center; font-size: .7rem; position: relative; z-index: 1; }
+    .tl-step.done { color: var(--text-dark); }
+    .tl-step.done .tl-dot { background: var(--green); }
+    .tl-step.done::before { background: var(--green); }
+    .tl-step.current .tl-dot { background: var(--action); box-shadow: 0 0 0 4px rgba(204,0,0,.15); }
+    .cancelled-note { background: #fff0f0; border: 1px solid #ffcccc; color: var(--action); border-radius: 8px; padding: 10px 14px; font-weight: 800; font-size: .85rem; margin-bottom: 16px; }
+    .pay-line { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .pill { font-size: .72rem; font-weight: 800; padding: 4px 12px; border-radius: 20px; background: #f1f1f1; color: #444; }
+    .pill.paid { background: #e8f5e9; color: var(--green); } .pill.unpaid { background: #fff4e0; color: #b36b00; }
     @media (max-width: 768px) {
       .container { padding: 0 16px; }
       .page-title { font-size: 1.5rem; }
@@ -81,6 +94,7 @@
       </div>
       <span class="logo-text"><span class="d1">Delight</span>&nbsp;<span class="d2">Domestics</span></span>
     </a>
+    <a href="index.html" style="margin-left:auto;font-weight:800;font-size:.85rem;color:var(--action);text-decoration:none;">← Back to store</a>
   </div>
 </nav>
 
@@ -107,10 +121,12 @@
   </div>
 </div>
 
+<script src="qrcode.js"></script>
+<script src="pay.js"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
-import { getFirestore, collection, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+import { getFirestore, collection, query, where, getDocs, doc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBwvJO0xnSZsZrgS9HH8WvPRnHGfdxssHY",
@@ -177,55 +193,73 @@ async function loadUserOrders(userEmail) {
 
 function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 
+var STEPS = [['pending', 'Order received'], ['confirmed', 'Confirmed'], ['shipped', 'Shipped'], ['delivered', 'Delivered']];
+
+function timelineHtml(status) {
+  status = status === 'completed' ? 'delivered' : (status || 'pending');
+  if (status === 'cancelled') return '<div class="cancelled-note">❌ This order was cancelled. Contact us on WhatsApp if you have questions.</div>';
+  var idx = STEPS.findIndex(function (x) { return x[0] === status; });
+  if (idx < 0) idx = 0;
+  return '<div class="timeline">' + STEPS.map(function (st, i) {
+    var cls = i < idx ? 'done' : (i === idx ? 'done current' : '');
+    return '<div class="tl-step ' + cls + '"><div class="tl-dot">' + (i <= idx ? '✓' : '') + '</div>' + st[1] + '</div>';
+  }).join('') + '</div>';
+}
+
 function renderOrders(orders) {
-  const listContainer = document.getElementById('ordersList');
-  
-  listContainer.innerHTML = orders.map(order => `
+  var listContainer = document.getElementById('ordersList');
+  var payNowOf = function (o) { return Number(o.payNow) || 0; };
+
+  listContainer.innerHTML = orders.map(function (order) {
+    var payStatus = order.paymentStatus || 'unpaid';
+    var isCod = order.payment === 'Cash on Delivery';
+    var due = isCod ? Math.max(0, (order.total || 0) - (payStatus === 'paid' ? payNowOf(order) : 0)) : (payStatus === 'paid' ? 0 : (order.total || 0));
+    var needsPay = payNowOf(order) > 0 && order.status !== 'cancelled' && payStatus !== 'paid';
+    return `
     <div class="order-card">
       <div class="order-header">
-        <div>
-          <div class="order-number">Order #${esc(order.orderNumber)}</div>
-        </div>
-        <div class="order-status ${order.status === 'delivered' ? 'completed' : ''}">
-          ${esc(order.status || 'Pending')}
-        </div>
+        <div><div class="order-number">Order #${esc(order.orderNumber)}</div></div>
+        <div class="order-status ${order.status === 'delivered' || order.status === 'completed' ? 'completed' : ''}">${esc(order.status || 'Pending')}</div>
       </div>
       <div class="order-body">
-        <div class="order-info">
-          <div class="info-item">
-            <div class="info-label">Customer Name</div>
-            <div class="info-value">${esc(order.name || 'N/A')}</div>
-          </div>
-          <div class="info-item">
-            <div class="info-label">Phone</div>
-            <div class="info-value">${esc(order.phone || 'N/A')}</div>
-          </div>
-          <div class="info-item">
-            <div class="info-label">Address</div>
-            <div class="info-value">${esc(order.address || 'N/A')}</div>
-          </div>
-          <div class="info-item">
-            <div class="info-label">Payment Method</div>
-            <div class="info-value">${esc(order.payment || 'N/A')}</div>
-          </div>
+        ${timelineHtml(order.status)}
+        <div class="pay-line">
+          <span class="pill">${esc(order.payment || 'N/A')}</span>
+          <span class="pill ${payStatus === 'paid' ? 'paid' : 'unpaid'}">${payStatus === 'paid' ? 'Payment received' : (payNowOf(order) > 0 ? 'Payment pending' : 'Pay on delivery')}</span>
+          ${isCod && due > 0 ? '<span class="pill">Due on delivery: Rs. ' + due.toLocaleString() + '</span>' : ''}
         </div>
-        
+        <div class="pay-slot" data-id="${esc(order.id)}"></div>
+        <div class="order-info">
+          <div class="info-item"><div class="info-label">Customer Name</div><div class="info-value">${esc(order.name || 'N/A')}</div></div>
+          <div class="info-item"><div class="info-label">Phone</div><div class="info-value">${esc(order.phone || 'N/A')}</div></div>
+          <div class="info-item"><div class="info-label">Address</div><div class="info-value">${esc(order.address || 'N/A')}</div></div>
+          <div class="info-item"><div class="info-label">Payment Method</div><div class="info-value">${esc(order.payment || 'N/A')}</div></div>
+        </div>
         <div class="order-items">
           <div class="order-items-title">Items Ordered</div>
-          ${order.items?.map(item => `
+          ${order.items?.map(function (item) { return `
             <div class="item-row">
               <div class="item-row-name">${esc(item.name)} × ${esc(item.qty)}</div>
               <div class="item-row-price">${esc(item.price)}</div>
-            </div>
-          `).join('') || '<div class="item-row">No items</div>'}
-          <div class="order-total">
-            <span>Total:</span>
-            <span>Rs. ${order.total?.toLocaleString?.() || 0}</span>
-          </div>
+            </div>`; }).join('') || '<div class="item-row">No items</div>'}
+          <div class="order-total"><span>Total:</span><span>Rs. ${order.total?.toLocaleString?.() || 0}</span></div>
         </div>
       </div>
-    </div>
-  `).join('');
+    </div>`;
+  }).join('');
+
+  // payment panels for orders that still need money (or have a transaction ID waiting to be verified)
+  orders.forEach(function (order) {
+    var slot = listContainer.querySelector('.pay-slot[data-id="' + order.id + '"]');
+    if (!slot) return;
+    if (!(payNowOf(order) > 0) || order.paymentStatus === 'paid' || order.status === 'cancelled') return;
+    DDPay.mountPanel(slot, {
+      orderNumber: order.orderNumber, payment: order.payment, total: order.total, payNow: order.payNow,
+      paymentStatus: order.paymentStatus || 'unpaid', status: order.status || 'pending', txnId: order.txnId || ''
+    }, function (txnId, payerRef) {
+      return updateDoc(doc(db, 'orders', order.id), { txnId: txnId, payerRef: payerRef || '', txnSubmittedAt: serverTimestamp() });
+    });
+  });
 }
 </script>
 
