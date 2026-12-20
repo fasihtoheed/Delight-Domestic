@@ -563,6 +563,7 @@ loadProductsFromFirebase().then(function() {
         <!-- Dropdown -->
         <div id="userDropdown" style="display:none;position:absolute;top:60px;right:32px;background:white;border:1.5px solid var(--border);border-radius:10px;box-shadow:var(--shadow-md);min-width:180px;z-index:300;overflow:hidden;">
           <div style="padding:14px 16px;border-bottom:1px solid var(--border);font-size:.78rem;color:var(--text-muted);font-weight:600;" id="dropdownEmail"></div>
+          <div style="padding:10px 16px;font-size:.82rem;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:8px;" onmouseover="this.style.background='#f9f9f9'" onmouseout="this.style.background=''" onclick="window.location.href='orders.html'">📦 My Orders</div>
           <div id="adminPanelLink" style="display:none;padding:10px 16px;font-size:.82rem;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:8px;" onmouseover="this.style.background='#f9f9f9'" onmouseout="this.style.background=''" onclick="window.location.href='admin.html'">⚙️ Admin Panel</div>          <div style="padding:10px 16px;font-size:.82rem;font-weight:700;cursor:pointer;color:#e53935;display:flex;align-items:center;gap:8px;border-top:1px solid var(--border);" onmouseover="this.style.background='#fff0f0'" onmouseout="this.style.background=''" onclick="logoutUser()">🚪 Sign Out</div>
         </div>
       </div>
@@ -1042,7 +1043,7 @@ loadProductsFromFirebase().then(function() {
         <li><a href="information.html#return-policy">Return Policy</a></li>
         <li><a href="information.html#service-centres">Service Centers</a></li>
         <li><a href="information.html#terms">Terms & Conditions</a></li>
-        <li><a href="https://wa.me/923008076625?text=Hi! I want to track my order." target="_blank">Track Order</a></li>
+        <li><a href="orders.html">Track Order</a></li>
       </ul>
     </div>
     <div class="footer-col">
