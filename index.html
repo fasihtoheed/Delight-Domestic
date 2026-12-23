@@ -45,6 +45,9 @@
 }
 </script>
 
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 
 <style>
@@ -669,8 +672,8 @@ loadProductsFromFirebase().then(function() {
       </div>
     </div>
     <div class="hero-img-wrap">
-      <img class="hero-img active" src="images/logos/shop1.jpg" alt="Appliance 1" />
-      <img class="hero-img" src="images/logos/shop2.jpg" alt="Appliance 2" />
+      <img class="hero-img active" src="images/logos/shop1.jpg" alt="Delight Domestics appliance store" fetchpriority="high" />
+      <img class="hero-img" loading="lazy" decoding="async" src="images/logos/shop2.jpg" alt="Home appliances at Delight Domestics" />
     </div>
   </div>
   <div class="hero-side">
@@ -678,13 +681,13 @@ loadProductsFromFirebase().then(function() {
       <div class="side-tag">Summer Deals</div>
       <h3>Fans &amp; Coolers</h3>
       <p>Beat the heat — up to 30% off</p>
-      <img class="side-card-img" src="images/logos/winter.png" alt="" />
+      <img class="side-card-img" loading="lazy" decoding="async" src="images/logos/winter.png" alt="" />
     </div>
     <div class="side-card" onclick="goCategory(null,'Winter Mix')">
       <div class="side-tag">Winter Ready</div>
       <h3>Heaters &amp; Geysers</h3>
       <p>Stay warm all season long</p>
-      <img class="side-card-img" src="images/logos/summer.png" alt="" />
+      <img class="side-card-img" loading="lazy" decoding="async" src="images/logos/summer.png" alt="" />
     </div>
   </div>
 </div>
@@ -751,113 +754,113 @@ loadProductsFromFirebase().then(function() {
 
         <!-- Samsung -->
         <div class="brand-logo-card" onclick="filterByBrand('Samsung')">
-          <img class="brand-img" src="images/logos/samsung.png" alt="Samsung">
+          <img class="brand-img" loading="lazy" decoding="async" src="images/logos/samsung.png" alt="Samsung">
           <div class="brand-logo-name">Samsung</div>
         </div>
         <!-- Haier -->
         <div class="brand-logo-card" onclick="filterByBrand('Haier')">
-          <img class="brand-img" src="images/logos/haier.png" alt="Haier">
+          <img class="brand-img" loading="lazy" decoding="async" src="images/logos/haier.png" alt="Haier">
           
           <div class="brand-logo-name">Haier</div>
         </div>
         <!-- Philips -->
         <div class="brand-logo-card" onclick="filterByBrand('Philips')">
-          <img class="brand-img" src="images/logos/Philips.png" alt="Philips">
+          <img class="brand-img" loading="lazy" decoding="async" src="images/logos/Philips.png" alt="Philips">
           <div class="brand-logo-name">Philips</div>
         </div>
         <!-- PAK FANS-->
         <div class="brand-logo-card" onclick="filterByBrand('Pak Fans')">
-          <img class="brand-img" src="images/logos/pakfans.jpg" alt="Pak Fans">
+          <img class="brand-img" loading="lazy" decoding="async" src="images/logos/pakfans.jpg" alt="Pak Fans">
           <div class="brand-logo-name">PAK FANS</div>
         </div>
         <!-- ROYAL FANS -->
         <div class="brand-logo-card" onclick="filterByBrand('Royal Fans')">
-          <img class="brand-img" src="images/logos/RF_InverterFans.webp" alt="Royal Fans">
+          <img class="brand-img" loading="lazy" decoding="async" src="images/logos/RF_InverterFans.webp" alt="Royal Fans">
           <div class="brand-logo-name">Royal Fans</div>
         </div>
         <!-- Dawlance — styled wordmark (Wikipedia image is low quality) -->
         <div class="brand-logo-card" onclick="filterByBrand('Dawlance')">
-          <img class="brand-img" src="images/logos/dawlance_logo.png" alt="Dawlance">
+          <img class="brand-img" loading="lazy" decoding="async" src="images/logos/dawlance_logo.png" alt="Dawlance">
           <div class="brand-logo-name">Dawlance</div>
         </div>
         <!-- PEL -->
         <div class="brand-logo-card" onclick="filterByBrand('PEL')">>
-          <img class="brand-img" src="images/logos/pel.png" alt="PEL">
+          <img class="brand-img" loading="lazy" decoding="async" src="images/logos/pel.png" alt="PEL">
           <div class="brand-logo-name">Pak Elektron</div>
         </div>
         <!-- Orient -->
         <div class="brand-logo-card" onclick="filterByBrand('Orient')">
-          <img class="brand-img" src="images/logos/orient.png" alt="Orient">
+          <img class="brand-img" loading="lazy" decoding="async" src="images/logos/orient.png" alt="Orient">
           <div class="brand-logo-name">Orient</div>
         </div>
         <!-- GFC -->
         <div class="brand-logo-card" onclick="filterByBrand('GFC')">
-          <img class="brand-img" src="images/logos/gfc.png" alt="GFC">
+          <img class="brand-img" loading="lazy" decoding="async" src="images/logos/gfc.png" alt="GFC">
           <div class="brand-logo-name">GFC Fans</div>
         </div>
         <!-- Nasgas -->
         <div class="brand-logo-card" onclick="filterByBrand('Nasgas')">
-          <img class="brand-img" src="images/logos/nasgas.webp" alt="Nasgas">
+          <img class="brand-img" loading="lazy" decoding="async" src="images/logos/nasgas.webp" alt="Nasgas">
           <div class="brand-logo-name">Nasgas</div>
         </div>
         <!-- Cannon -->
         <div class="brand-logo-card" onclick="filterByBrand('Cannon')">
-          <img class="brand-img" src="images/logos/canon.jpg" alt="Cannon">
+          <img class="brand-img" loading="lazy" decoding="async" src="images/logos/canon.jpg" alt="Cannon">
           <div class="brand-logo-name">Cannon</div>
         </div>
         <!-- Super Asia -->
         <div class="brand-logo-card" onclick="filterByBrand('Super Asia')">
-          <img class="brand-img" src="images/logos/superasia.avif" alt="Super Asia">
+          <img class="brand-img" loading="lazy" decoding="async" src="images/logos/superasia.avif" alt="Super Asia">
           <div class="brand-logo-name">Super Asia</div>
         </div>
 
         <!-- ---- DUPLICATE for seamless loop ---- -->
         <div class="brand-logo-card" onclick="filterByBrand('Samsung')">
-          <img class="brand-img" src="images/logos/samsung.png" alt="Samsung">
+          <img class="brand-img" loading="lazy" decoding="async" src="images/logos/samsung.png" alt="Samsung">
           <div class="brand-logo-name">Samsung</div>
         </div>
         <div class="brand-logo-card" onclick="filterByBrand('Haier')">
-          <img class="brand-img" src="images/logos/haier.png" alt="Haier">
+          <img class="brand-img" loading="lazy" decoding="async" src="images/logos/haier.png" alt="Haier">
           <div class="brand-logo-name">Haier</div>
         </div>
         <div class="brand-logo-card" onclick="filterByBrand('Philips')">
-          <img class="brand-img" src="images/logos/Philips.png" alt="Philips">
+          <img class="brand-img" loading="lazy" decoding="async" src="images/logos/Philips.png" alt="Philips">
           <div class="brand-logo-name">Philips</div>
         </div>
         <div class="brand-logo-card" onclick="filterByBrand('Pak Fans')">
-          <img class="brand-img" src="images/logos/pakfans.jpg" alt="Pak Fans">
+          <img class="brand-img" loading="lazy" decoding="async" src="images/logos/pakfans.jpg" alt="Pak Fans">
           <div class="brand-logo-name">PAK FANS</div>
         </div>
         <div class="brand-logo-card" onclick="filterByBrand('Royal Fans')">
-          <img class="brand-img" src="images/logos/RF_InverterFans.webp" alt="Royal Fans">
+          <img class="brand-img" loading="lazy" decoding="async" src="images/logos/RF_InverterFans.webp" alt="Royal Fans">
           <div class="brand-logo-name">Royal Fans</div>
         </div>
         <div class="brand-logo-card" onclick="filterByBrand('Dawlance')">
-          <img class="brand-img" src="images/logos/dawlance_logo.png" alt="Dawlance">
+          <img class="brand-img" loading="lazy" decoding="async" src="images/logos/dawlance_logo.png" alt="Dawlance">
           <div class="brand-logo-name">Dawlance</div>
         </div>
         <div class="brand-logo-card" onclick="filterByBrand('PEL')">
-          <img class="brand-img" src="images/logos/pel.png" alt="PEL">
+          <img class="brand-img" loading="lazy" decoding="async" src="images/logos/pel.png" alt="PEL">
           <div class="brand-logo-name">Pak Elektron</div>
         </div>
         <div class="brand-logo-card" onclick="filterByBrand('Orient')">
-          <img class="brand-img" src="images/logos/orient.png" alt="Orient">
+          <img class="brand-img" loading="lazy" decoding="async" src="images/logos/orient.png" alt="Orient">
           <div class="brand-logo-name">Orient</div>
         </div>
         <div class="brand-logo-card" onclick="filterByBrand('GFC')">
-          <img class="brand-img" src="images/logos/gfc.png" alt="GFC">
+          <img class="brand-img" loading="lazy" decoding="async" src="images/logos/gfc.png" alt="GFC">
           <div class="brand-logo-name">GFC Fans</div>
         </div>
         <div class="brand-logo-card" onclick="filterByBrand('Nasgas')">
-          <img class="brand-img" src="images/logos/nasgas.webp" alt="Nasgas">
+          <img class="brand-img" loading="lazy" decoding="async" src="images/logos/nasgas.webp" alt="Nasgas">
           <div class="brand-logo-name">Nasgas</div>
         </div>
         <div class="brand-logo-card" onclick="filterByBrand('Cannon')">
-          <img class="brand-img" src="images/logos/canon.jpg" alt="Cannon">
+          <img class="brand-img" loading="lazy" decoding="async" src="images/logos/canon.jpg" alt="Cannon">
           <div class="brand-logo-name">Cannon</div>
         </div>
         <div class="brand-logo-card" onclick="filterByBrand('Super Asia')">
-          <img class="brand-img" src="images/logos/superasia.avif" alt="Super Asia">
+          <img class="brand-img" loading="lazy" decoding="async" src="images/logos/superasia.avif" alt="Super Asia">
           <div class="brand-logo-name">Super Asia</div>
         </div>
 
@@ -1186,7 +1189,7 @@ loadProductsFromFirebase().then(function() {
   </div>
 </div>
 
-<button class="scroll-top-btn" id="scrollTop" onclick="window.scrollTo({top:0,behavior:'smooth'})">
+<button class="scroll-top-btn" id="scrollTop" aria-label="Scroll to top" onclick="window.scrollTo({top:0,behavior:'smooth'})">
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><path d="M18 15l-6-6-6 6"/></svg>
 </button>
 
@@ -1364,7 +1367,7 @@ function renderCard(p, i) {
     +'</button>'
     +'<div class="card-img-wrap">'
     +(p.mainImage
-      ? '<img src="'+p.mainImage+'" alt="'+p.name+'" onerror="this.style.display=\'none\';this.nextSibling.style.display=\'flex\'" style="width:100%;height:100%;object-fit:contain;padding:8px;"><div class="card-no-img" style="display:none">'+p.emoji+'</div>'
+      ? '<img src="'+p.mainImage+'" alt="'+p.name+'" loading="lazy" decoding="async" onerror="this.style.display=\'none\';this.nextSibling.style.display=\'flex\'" style="width:100%;height:100%;object-fit:contain;padding:8px;"><div class="card-no-img" style="display:none">'+p.emoji+'</div>'
       : '<div class="card-no-img">'+p.emoji+'</div>')
     +'</div>'
     +'<div class="card-body">'
