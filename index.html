@@ -48,7 +48,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"></noscript>
 
 <style>
   :root {
@@ -56,7 +57,7 @@
     --brand: #1a1a1a; --brand-dark: #000000; --brand-light: #f5e8e8;
     --action: #cc0000; --action-hover: #aa0000;
     --trust-blue: #cc0000;
-    --text-dark: #1a1a1a; --text-body: #444444; --text-muted: #888888;
+    --text-dark: #1a1a1a; --text-body: #444444; --text-muted: #6b6b6b;
     --border: #e8d8d8;
     --shadow-sm: 0 2px 12px rgba(0,0,0,0.08);
     --shadow-md: 0 8px 32px rgba(0,0,0,0.12);
@@ -618,7 +619,7 @@ loadProductsFromFirebase().then(function() {
       </div>
       <!-- User info (shown when logged in) -->
       <div id="navUserInfo" style="display:none;align-items:center;gap:8px;background:var(--bg);border:1.5px solid var(--border);border-radius:6px;padding:4px 12px 4px 6px;cursor:pointer;" onclick="document.getElementById('userDropdown').classList.toggle('show')">
-        <img id="navUserAvatar" src="" style="width:28px;height:28px;border-radius:50%;object-fit:cover;">
+        <img id="navUserAvatar" alt="Your profile photo" src="" style="width:28px;height:28px;border-radius:50%;object-fit:cover;">
         <span id="navUserName" style="font-size:.78rem;font-weight:800;color:var(--text-dark);">User</span>
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
         <!-- Dropdown -->
@@ -660,6 +661,7 @@ loadProductsFromFirebase().then(function() {
 </div>
 
 <!-- HERO -->
+<main id="main-content">
 <div class="hero-wrap">
   <div class="hero-main">
     <div style="z-index:1">
@@ -1040,7 +1042,7 @@ loadProductsFromFirebase().then(function() {
       <!-- Cash on Delivery -->
       <div class="payment-card">
         <div class="payment-icon-wrap" style="background:#f0f9f0">
-          <img src="images/logos/cod.jpg" style="width:70px;height:40px;object-fit:contain;">
+          <img src="images/logos/cod.jpg" alt="Cash on Delivery" style="width:70px;height:40px;object-fit:contain;">
         </div>
         <div class="payment-name">Cash on Delivery</div>
         <div class="payment-sub">Pay when you receive</div>
@@ -1049,7 +1051,7 @@ loadProductsFromFirebase().then(function() {
       <!-- JazzCash -->
       <div class="payment-card">
         <div class="payment-icon-wrap" style="background:#fff3e0">
-          <img src="images/logos/jazz.png" style="width:56px;height:38px;object-fit:contain;">
+          <img src="images/logos/jazz.png" alt="JazzCash" style="width:56px;height:38px;object-fit:contain;">
         </div>
         <div class="payment-name">JazzCash</div>
         <div class="payment-sub">Mobile wallet transfer</div>
@@ -1059,7 +1061,7 @@ loadProductsFromFirebase().then(function() {
       <!-- MCB Bank -->
       <div class="payment-card">
         <div class="payment-icon-wrap" style="background:#e8f0fe">
-          <img src="images/logos/Mcb.png" style="width:56px;height:38px;object-fit:contain;">
+          <img src="images/logos/Mcb.png" alt="MCB Bank" style="width:56px;height:38px;object-fit:contain;">
         </div>
         <div class="payment-name">MCB Bank</div>
         <div class="payment-sub">Bank transfer</div>
@@ -1073,6 +1075,7 @@ loadProductsFromFirebase().then(function() {
 </div>
 
 <!-- FOOTER -->
+</main>
 <footer>
   <div class="footer-inner">
     <div>
@@ -1346,7 +1349,7 @@ function closeMobileFilter() {
 function renderGrid(list) {
   var grid = document.getElementById('productGrid');
   if (!list.length) {
-    grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:48px;color:#888;font-size:.9rem;font-weight:700;">No products match. <button onclick="clearAllFilters()" style="color:#cc0000;background:none;border:none;cursor:pointer;font-weight:800;font-family:Nunito,sans-serif;">Clear filters</button></div>';
+    grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:48px;color:#6b6b6b;font-size:.9rem;font-weight:700;">No products match. <button onclick="clearAllFilters()" style="color:#cc0000;background:none;border:none;cursor:pointer;font-weight:800;font-family:Nunito,sans-serif;">Clear filters</button></div>';
     return;
   }
   grid.innerHTML = list.map(function(p, i){ return renderCard(p, i); }).join('');
