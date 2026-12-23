@@ -280,7 +280,7 @@ getDoc(doc(db, 'products', String(id))).then(function(snap) {
     p = typeof window.products !== 'undefined' ? window.products.find(function(x){ return x.id === id; }) : null;
   }
   if (!p) {
-    document.getElementById('infoTitle').textContent = 'Product not found';
+    document.getElementById('infoTitle').textContent = 'Product not found'; seoNotFound();
     return;
   }
   window.currentProduct = p;
@@ -608,7 +608,7 @@ function proceedToCheckout() {
       p = products.find(function(x){ return x.id === id; });
     }
     if (!p) {
-      document.getElementById('infoTitle').textContent = 'Product not found';
+      document.getElementById('infoTitle').textContent = 'Product not found'; seoNotFound();
       return;
     }
     currentProduct = p;
@@ -625,8 +625,74 @@ function proceedToCheckout() {
     if (p) { currentProduct = p; loadProduct(p); loadRelated(p); }
   });
 })();
+// ---------- SEO: title, description, canonical and Product data for Google ----------
+function seoSetMeta(attr, name, content) {
+  var el = document.head.querySelector('meta[' + attr + '="' + name + '"]');
+  if (!el) { el = document.createElement('meta'); el.setAttribute(attr, name); document.head.appendChild(el); }
+  el.setAttribute('content', content);
+}
+function seoNotFound() {
+  seoSetMeta('name', 'robots', 'noindex');
+}
+function seoUpdate(p) {
+  try {
+    var priceNum = parseInt(String(p.price || '').replace(/[^0-9]/g, ''), 10) || 0;
+    var title = p.name + ' — Buy in Lahore | Delight Domestics';
+    document.title = title;
+
+    var base = String(p.desc || '').replace(/\s+/g, ' ').trim();
+    var desc = p.name + (priceNum ? ' — Rs. ' + priceNum.toLocaleString('en-PK') : '') + '. ' + base;
+    if (p.warranty) desc += ' ' + p.warranty + ' warranty.';
+    if (p.cod) desc += ' Cash on delivery available.';
+    if (desc.length > 158) desc = desc.slice(0, 155).replace(/\s+\S*$/, '') + '...';
+
+    var pid = new URLSearchParams(window.location.search).get('id');
+    var url = window.location.origin + window.location.pathname + (pid ? '?id=' + encodeURIComponent(pid) : '');
+    var link = document.head.querySelector('link[rel="canonical"]');
+    if (!link) { link = document.createElement('link'); link.setAttribute('rel', 'canonical'); document.head.appendChild(link); }
+    link.setAttribute('href', url);
+
+    var imgs = (p.images || []).map(function (x) { try { return new URL(x, window.location.href).href; } catch (e) { return null; } }).filter(Boolean);
+    seoSetMeta('name', 'description', desc);
+    seoSetMeta('property', 'og:type', 'product');
+    seoSetMeta('property', 'og:title', title);
+    seoSetMeta('property', 'og:description', desc);
+    seoSetMeta('property', 'og:url', url);
+    if (imgs[0]) seoSetMeta('property', 'og:image', imgs[0]);
+
+    var old = document.getElementById('productJsonLd');
+    if (old) old.remove();
+    if (priceNum > 0) {
+      var outOfStock = typeof p.stock === 'number' && p.stock <= 0;
+      var data = {
+        '@context': 'https://schema.org',
+        '@type': 'Product',
+        name: p.name,
+        description: base || p.name,
+        sku: String(p.id != null ? p.id : (pid || '')),
+        brand: p.brand ? { '@type': 'Brand', name: p.brand } : undefined,
+        category: p.category || undefined,
+        image: imgs.length ? imgs : undefined,
+        offers: {
+          '@type': 'Offer',
+          url: url,
+          priceCurrency: 'PKR',
+          price: String(priceNum),
+          itemCondition: 'https://schema.org/NewCondition',
+          availability: outOfStock ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
+          seller: { '@type': 'Organization', name: 'Delight Domestics' }
+        }
+      };
+      var tag = document.createElement('script');
+      tag.type = 'application/ld+json'; tag.id = 'productJsonLd';
+      tag.textContent = JSON.stringify(data);
+      document.head.appendChild(tag);
+    }
+  } catch (e) { console.warn('seoUpdate failed', e); }
+}
+
 function loadProduct(p) {
-  document.title = p.name + ' — Delight Domestics';
+  document.title = p.name + ' — Delight Domestics'; seoUpdate(p);
   document.getElementById('breadCat').textContent = p.category;
   document.getElementById('breadName').textContent = p.name;
   document.getElementById('infoBrand').textContent = p.brand;
@@ -874,7 +940,7 @@ window.addEventListener('scroll', function(){
 
 function loadProduct(p) {
   // Page title
-  document.title = p.name + ' — Delight Domestics';
+  document.title = p.name + ' — Delight Domestics'; seoUpdate(p);
 
   // Breadcrumb
   document.getElementById('breadCat').textContent = p.category;
