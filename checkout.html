@@ -230,12 +230,12 @@
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">Full Name *</label>
-            <input class="form-input" type="text" id="fname" placeholder="e.g. Ahmed Khan">
+            <input class="form-input" type="text" id="fname" maxlength="100" autocomplete="name" placeholder="e.g. Ahmed Khan">
             <span class="form-error" id="fnameErr">Please enter your name</span>
           </div>
           <div class="form-group">
             <label class="form-label">Phone Number *</label>
-            <input class="form-input" type="tel" id="phone" placeholder="e.g. 03001234567">
+            <input class="form-input" type="tel" id="phone" maxlength="11" inputmode="numeric" autocomplete="tel" placeholder="e.g. 03001234567">
             <span class="form-error" id="phoneErr">Please enter a valid phone number</span>
           </div>
         </div>
@@ -249,7 +249,7 @@
         <div class="form-row full">
           <div class="form-group">
             <label class="form-label">Complete Address *</label>
-            <input class="form-input" type="text" id="address" placeholder="House No., Street, Area">
+            <input class="form-input" type="text" id="address" maxlength="250" autocomplete="street-address" placeholder="House No., Street, Area">
             <span class="form-error" id="addressErr">Please enter your complete address</span>
           </div>
         </div>
@@ -266,7 +266,7 @@
         <div class="form-row full">
           <div class="form-group">
             <label class="form-label">Order Notes (Optional)</label>
-            <input class="form-input" type="text" id="notes" placeholder="Any special instructions...">
+            <input class="form-input" type="text" id="notes" maxlength="500" placeholder="Any special instructions...">
           </div>
         </div>
       </div>
@@ -634,10 +634,10 @@ window.updateOrderBtn = function() {
 window.validateForm = function() {
   var valid = true;
   var fields = [
-    {id:'fname', errId:'fnameErr', check: function(v){ return v.trim().length >= 2; }},
+    {id:'fname', errId:'fnameErr', check: function(v){ v = v.trim(); return v.length >= 2 && v.length <= 100; }},
     {id:'phone', errId:'phoneErr', check: function(v){ return /^0[0-9]{9,10}$/.test(v.trim()); }},
     {id:'email', errId:'emailErr', check: function(v){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()); }},
-    {id:'address', errId:'addressErr', check: function(v){ return v.trim().length >= 5; }},
+    {id:'address', errId:'addressErr', check: function(v){ v = v.trim(); return v.length >= 5 && v.length <= 250; }},
     
   ];
   fields.forEach(function(f) {
