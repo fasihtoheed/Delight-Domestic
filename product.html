@@ -646,7 +646,7 @@ function seoUpdate(p) {
     if (p.cod) desc += ' Cash on delivery available.';
     if (desc.length > 158) desc = desc.slice(0, 155).replace(/\s+\S*$/, '') + '...';
 
-    var pid = new URLSearchParams(window.location.search).get('id');
+    var pid = parseInt(new URLSearchParams(window.location.search).get('id'), 10) || '';
     var url = window.location.origin + window.location.pathname + (pid ? '?id=' + encodeURIComponent(pid) : '');
     var link = document.head.querySelector('link[rel="canonical"]');
     if (!link) { link = document.createElement('link'); link.setAttribute('rel', 'canonical'); document.head.appendChild(link); }
