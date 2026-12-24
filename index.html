@@ -550,6 +550,14 @@ onAuthStateChanged(auth, function(user) {
 // Load products from Firebase and update global array
 async function loadProductsFromFirebase() {
   try {
+    var CACHE_KEY = 'dd_products_cache_v1', CACHE_MS = 10 * 60 * 1000;
+    try {
+      var cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+      if (cached && Array.isArray(cached.data) && cached.data.length && (Date.now() - cached.t) < CACHE_MS) {
+        window.products = cached.data;
+        return;
+      }
+    } catch (e) { /* ignore a broken cache */ }
     var snap = await getDocs(collection(db, 'products'));
     if (!snap.empty) {
       window.products = [];
@@ -557,6 +565,7 @@ async function loadProductsFromFirebase() {
         window.products.push(d.data());
       });
       window.products.sort(function(a,b){ return a.id - b.id; });
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify({ t: Date.now(), data: window.products })); } catch (e) { /* storage full: skip */ }
     }
   } catch(e) {
     console.log('Using local products:', e);
@@ -674,7 +683,7 @@ loadProductsFromFirebase().then(function() {
       </div>
     </div>
     <div class="hero-img-wrap">
-      <img class="hero-img active" src="images/logos/shop1.jpg" alt="Delight Domestics appliance store" fetchpriority="high" />
+      <img class="hero-img active" src="images/logos/shop1.jpg" alt="Delight Domestics appliance store" />
       <img class="hero-img" loading="lazy" decoding="async" src="images/logos/shop2.jpg" alt="Home appliances at Delight Domestics" />
     </div>
   </div>
@@ -683,13 +692,13 @@ loadProductsFromFirebase().then(function() {
       <div class="side-tag">Summer Deals</div>
       <h3>Fans &amp; Coolers</h3>
       <p>Beat the heat — up to 30% off</p>
-      <img class="side-card-img" loading="lazy" decoding="async" src="images/logos/winter.png" alt="" />
+      <img class="side-card-img" fetchpriority="high" decoding="async" src="images/logos/winter.png" alt="Fans and coolers" width="400" height="120" />
     </div>
     <div class="side-card" onclick="goCategory(null,'Winter Mix')">
       <div class="side-tag">Winter Ready</div>
       <h3>Heaters &amp; Geysers</h3>
       <p>Stay warm all season long</p>
-      <img class="side-card-img" loading="lazy" decoding="async" src="images/logos/summer.png" alt="" />
+      <img class="side-card-img" decoding="async" src="images/logos/summer.png" alt="Heaters and geysers" width="400" height="120" />
     </div>
   </div>
 </div>
@@ -1346,13 +1355,30 @@ function closeMobileFilter() {
 // ============================================================
 // RENDER
 // ============================================================
+var GRID_PAGE = 12, gridList = [], gridVisible = GRID_PAGE;
+function moreButtonHtml() {
+  var left = gridList.length - gridVisible;
+  return left > 0
+    ? '<div id="gridMore" style="grid-column:1/-1;text-align:center;padding:18px"><button class="btn-orange" onclick="showMoreProducts()">Show more products (' + left + ' more)</button></div>'
+    : '';
+}
 function renderGrid(list) {
   var grid = document.getElementById('productGrid');
+  gridList = list;
+  gridVisible = GRID_PAGE;
   if (!list.length) {
     grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:48px;color:#6b6b6b;font-size:.9rem;font-weight:700;">No products match. <button onclick="clearAllFilters()" style="color:#cc0000;background:none;border:none;cursor:pointer;font-weight:800;font-family:Nunito,sans-serif;">Clear filters</button></div>';
     return;
   }
-  grid.innerHTML = list.map(function(p, i){ return renderCard(p, i); }).join('');
+  grid.innerHTML = list.slice(0, gridVisible).map(function(p, i){ return renderCard(p, i); }).join('') + moreButtonHtml();
+}
+function showMoreProducts() {
+  var grid = document.getElementById('productGrid');
+  var old = gridVisible;
+  gridVisible = Math.min(gridList.length, gridVisible + GRID_PAGE);
+  var btn = document.getElementById('gridMore');
+  if (btn) btn.remove();
+  grid.insertAdjacentHTML('beforeend', gridList.slice(old, gridVisible).map(function(p, i){ return renderCard(p, i); }).join('') + moreButtonHtml());
 }
 
 function renderCard(p, i) {
